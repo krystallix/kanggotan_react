@@ -54,18 +54,17 @@ export function NavUser({
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
-                            size="lg"
-                            className="h-14 rounded-2xl bg-white px-3 border border-black/8 shadow-none transition-all duration-200 hover:bg-white data-[state=open]:bg-white"
+                            className="h-11 rounded-lg border border-border bg-card px-2.5 shadow-none transition-colors duration-150 hover:bg-secondary/50 data-[state=open]:bg-secondary/50"
                         >
-                            <Avatar className="h-9 w-9 rounded-2xl">
+                            <Avatar className="h-7 w-7 rounded-lg">
                                 <AvatarImage src={user.avatar} alt={user.name} />
-                                <AvatarFallback className="rounded-2xl bg-[oklch(0.457_0.24_277.023)] text-xs font-black text-white">R</AvatarFallback>
+                                <AvatarFallback className="rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">R</AvatarFallback>
                             </Avatar>
-                            <div className="grid flex-1 text-left text-sm leading-tight">
-                                <span className="truncate font-bold text-black">RISMA Admin</span>
-                                <span className="truncate text-xs text-black/45">Dashboard</span>
+                            <div className="grid flex-1 text-left leading-tight">
+                                <span className="truncate text-xs font-semibold text-foreground">{user.name}</span>
+                                <span className="truncate text-[10px] text-muted-foreground">{user.email}</span>
                             </div>
-                            <UserRound className="ml-auto size-4 text-black/35" />
+                            <UserRound className="ml-auto size-3.5 text-muted-foreground" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent
@@ -78,11 +77,11 @@ export function NavUser({
                             <div className="flex items-center gap-2 text-left text-sm">
                                 <Avatar className="h-9 w-9 rounded-2xl">
                                     <AvatarImage src={user.avatar} alt={user.name} />
-                                    <AvatarFallback className="rounded-2xl bg-[oklch(0.457_0.24_277.023)] text-xs font-black text-white">R</AvatarFallback>
+                                    <AvatarFallback className="rounded-2xl bg-primary text-xs font-black text-primary-foreground">R</AvatarFallback>
                                 </Avatar>
                                 <div className="grid flex-1 text-left text-sm leading-tight">
-                                    <span className="truncate font-bold">RISMA Admin</span>
-                                    <span className="truncate text-xs text-muted-foreground">Kanggotan Lor</span>
+                                    <span className="truncate font-semibold">{user.name}</span>
+                                    <span className="truncate text-xs text-muted-foreground">{user.email}</span>
                                 </div>
                             </div>
                         </DropdownMenuLabel>

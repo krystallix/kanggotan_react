@@ -1,6 +1,15 @@
-// lib/supabase/queries-server.ts
-import { createClient } from '@/lib/supabase/server'
+import { cache } from 'react'
+import { createClient, createPublicClient } from '@/lib/supabase/server'
 import type { Kegiatan, KegiatanKategori, KegiatanWithKategori, Lomba, Pertandingan, Sponsor } from '@/types/kegiatan'
+import {
+  DEFAULT_ORGANISASI_PROFIL,
+  DEFAULT_PENGURUS,
+  type Artikel,
+  type GaleriItem,
+  type OrganisasiProfil,
+  type Pengurus,
+} from '@/types/organisasi'
+
 export type SenderWithArwahs = {
   id: number
   sender: string
@@ -19,22 +28,23 @@ export type PaginatedResponse = {
   current_offset: number
 }
 
+// ── HAUL MASSAL PUBLIC QUERIES ──
+
 export async function getSendersWithArwahs(
   YEAR: number,
   PAGE: number = 1,
   PAGESIZE: number = 10,
   SEARCH: string = ""
 ): Promise<PaginatedResponse> {
-  
-  const supabase = await createClient()
+  const supabase = createPublicClient()
   const OFFSET = (PAGE - 1) * PAGESIZE
-  
+
   const { data, error } = await supabase
     .rpc('get_senders_with_arwahs', {
       target_year: YEAR,
       page_limit: PAGESIZE,
       page_offset: OFFSET,
-      search_term: SEARCH
+      search_term: SEARCH,
     })
 
   if (error) {
@@ -43,17 +53,49 @@ export async function getSendersWithArwahs(
       data: [],
       total: 0,
       page_size: PAGESIZE,
-      current_offset: OFFSET
+      current_offset: OFFSET,
     }
   }
 
   return data
 }
 
-// ── KEGIATAN QUERIES ──
+export const getSendersCountServer = cache(async (year: number): Promise<number> => {
+  const supabase = createPublicClient()
+  const { count, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('senders')
+    .select('*', { count: 'exact', head: true })
+    .gte('created_at', `${year}-01-01`)
+    .lt('created_at', `${year + 1}-01-01`)
 
-export async function getKategoriAll(): Promise<KegiatanKategori[]> {
-  const supabase = await createClient()
+  if (error) {
+    console.error('Error counting senders:', error)
+    return 0
+  }
+  return count ?? 0
+})
+
+export const getArwahsCountServer = cache(async (year: number): Promise<number> => {
+  const supabase = createPublicClient()
+  const { count, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('arwahs')
+    .select('*', { count: 'exact', head: true })
+    .gte('created_at', `${year}-01-01`)
+    .lt('created_at', `${year + 1}-01-01`)
+
+  if (error) {
+    console.error('Error counting arwahs:', error)
+    return 0
+  }
+  return count ?? 0
+})
+
+// ── KEGIATAN PUBLIC QUERIES (CACHED PER REQUEST) ──
+
+export const getKategoriAll = cache(async (): Promise<KegiatanKategori[]> => {
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .schema('db_kanggotan2').from('kegiatan_kategori')
@@ -67,13 +109,13 @@ export async function getKategoriAll(): Promise<KegiatanKategori[]> {
   }
 
   return data || []
-}
+})
 
 export async function getKegiatanByYear(
   year: number,
   kategoriId?: number
 ): Promise<KegiatanWithKategori[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   let query = supabase
     .schema('db_kanggotan2').from('kegiatan')
@@ -103,8 +145,8 @@ export async function getKegiatanByYear(
   }))
 }
 
-export async function getKegiatanTerbaru(limit: number = 3): Promise<KegiatanWithKategori[]> {
-  const supabase = await createClient()
+export const getKegiatanTerbaru = cache(async (limit: number = 3): Promise<KegiatanWithKategori[]> => {
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .schema('db_kanggotan2').from('kegiatan')
@@ -113,8 +155,7 @@ export async function getKegiatanTerbaru(limit: number = 3): Promise<KegiatanWit
       kegiatan_kategori!inner(name, icon)
     `)
     .eq('is_published', true)
-    .gte('date', new Date().toISOString().split('T')[0])
-    .order('date', { ascending: true })
+    .order('date', { ascending: false })
     .limit(limit)
 
   if (error) {
@@ -127,10 +168,10 @@ export async function getKegiatanTerbaru(limit: number = 3): Promise<KegiatanWit
     kategori_name: (item as unknown as { kegiatan_kategori: { name: string; icon: string } }).kegiatan_kategori.name,
     kategori_icon: (item as unknown as { kegiatan_kategori: { name: string; icon: string } }).kegiatan_kategori.icon,
   }))
-}
+})
 
 export async function getLombaByKegiatanId(kegiatanId: number): Promise<Lomba[]> {
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .schema('db_kanggotan2').from('lomba')
@@ -146,8 +187,28 @@ export async function getLombaByKegiatanId(kegiatanId: number): Promise<Lomba[]>
   return data || []
 }
 
-export async function getPertandinganByLombaId(lombaId: number): Promise<Pertandingan[]> {
-  const supabase = await createClient()
+export const getLombaById = cache(async (lombaId: number) => {
+  const supabase = createPublicClient()
+
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('lomba')
+    .select('*, kegiatan(title, year, kategori_id)')
+    .eq('id', lombaId)
+    .maybeSingle()
+
+  if (error) {
+    console.error('Error fetching lomba by id:', error)
+    return null
+  }
+
+  return data as (Lomba & {
+    kegiatan: { title: string; year: number; kategori_id: number } | null
+  }) | null
+})
+
+export const getPertandinganByLombaId = cache(async (lombaId: number): Promise<Pertandingan[]> => {
+  const supabase = createPublicClient()
 
   const { data, error } = await supabase
     .schema('db_kanggotan2').from('pertandingan')
@@ -161,10 +222,10 @@ export async function getPertandinganByLombaId(lombaId: number): Promise<Pertand
   }
 
   return data || []
-}
+})
 
-export async function getKegiatanWithLombaByYear(year: number) {
-  const supabase = await createClient()
+export const getKegiatanWithLombaByYear = cache(async (year: number) => {
+  const supabase = createPublicClient()
   const { data, error } = await supabase
     .schema('db_kanggotan2')
     .from('kegiatan')
@@ -200,9 +261,76 @@ export async function getKegiatanWithLombaByYear(year: number) {
       })),
     }
   })
+})
+
+// ── SPONSOR PUBLIC QUERIES ──
+
+export const getSponsorsByYearKategori = cache(async (year: number, kategoriId: number): Promise<Sponsor[]> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('sponsor')
+    .select('*')
+    .eq('year', year)
+    .eq('kategori_id', kategoriId)
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching sponsors:', error)
+    return []
+  }
+  return data || []
+})
+
+export const getSponsorById = cache(async (id: number): Promise<Sponsor | null> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('sponsor')
+    .select('*')
+    .eq('id', id)
+    .maybeSingle()
+
+  if (error) {
+    console.error('Error fetching sponsor by id:', error)
+    return null
+  }
+  return data
+})
+
+// ── SITEMAP HELPERS (NO N+1) ──
+
+export async function getAllSponsorsForSitemap(): Promise<Array<{ id: number; year: number; kategori_id: number }>> {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('sponsor')
+    .select('id, year, kategori_id')
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching sponsors for sitemap:', error)
+    return []
+  }
+  return (data || []) as Array<{ id: number; year: number; kategori_id: number }>
 }
 
-// ── DASHBOARD QUERIES ──
+export async function getAllLombaIdsForSitemap(): Promise<number[]> {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('lomba')
+    .select('id, kegiatan!inner(is_published)')
+    .eq('kegiatan.is_published', true)
+
+  if (error) {
+    console.error('Error fetching lomba ids for sitemap:', error)
+    return []
+  }
+  return (data || []).map((row) => Number((row as { id: number }).id)).filter(Number.isFinite)
+}
+
+// ── DASHBOARD AUTHENTICATED QUERIES ──
 
 export async function getAllKegiatanPaginated(
   page: number = 1,
@@ -290,36 +418,89 @@ export async function getAllPertandinganPaginated(
   return { data: data || [], total: count || 0 }
 }
 
-export async function getSponsorsByYearKategori(year: number, kategoriId: number): Promise<Sponsor[]> {
-  const supabase = await createClient()
+// ── ORGANISASI & PENGURUS PUBLIC QUERIES (GRACEFUL FALLBACK) ──
+
+export const getOrganisasiProfil = cache(async (): Promise<OrganisasiProfil> => {
+  const supabase = createPublicClient()
   const { data, error } = await supabase
     .schema('db_kanggotan2')
-    .from('sponsor')
+    .from('organisasi_profil')
     .select('*')
-    .eq('year', year)
-    .eq('kategori_id', kategoriId)
-    .order('id', { ascending: true })
-
-  if (error) {
-    console.error('Error fetching sponsors:', error)
-    return []
-  }
-  return data || []
-}
-
-export async function getSponsorById(id: number): Promise<Sponsor | null> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .schema('db_kanggotan2')
-    .from('sponsor')
-    .select('*')
-    .eq('id', id)
+    .eq('id', 1)
     .maybeSingle()
 
-  if (error) {
-    console.error('Error fetching sponsor by id:', error)
-    return null
+  if (error || !data) {
+    return DEFAULT_ORGANISASI_PROFIL
   }
-  return data
-}
 
+  return {
+    ...DEFAULT_ORGANISASI_PROFIL,
+    ...data,
+    misi: Array.isArray(data.misi) && data.misi.length > 0 ? data.misi : DEFAULT_ORGANISASI_PROFIL.misi,
+    peran_bidang:
+      Array.isArray(data.peran_bidang) && data.peran_bidang.length > 0
+        ? data.peran_bidang
+        : DEFAULT_ORGANISASI_PROFIL.peran_bidang,
+  }
+})
+
+export const getPengurusActive = cache(async (): Promise<Pengurus[]> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('pengurus')
+    .select('*')
+    .eq('is_active', true)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error || !data || data.length === 0) {
+    return DEFAULT_PENGURUS
+  }
+
+  return data as Pengurus[]
+})
+
+// ── ARTIKEL & GALERI PUBLIC QUERIES (NO DUMMY DATA) ──
+
+export const getArtikelPublished = cache(async (): Promise<Artikel[]> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('artikel')
+    .select('*')
+    .eq('is_published', true)
+    .order('published_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false })
+
+  if (error || !data) return []
+  return data as Artikel[]
+})
+
+export const getArtikelBySlug = cache(async (slug: string): Promise<Artikel | null> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('artikel')
+    .select('*')
+    .eq('slug', slug)
+    .eq('is_published', true)
+    .maybeSingle()
+
+  if (error || !data) return null
+  return data as Artikel
+})
+
+export const getGaleriPublished = cache(async (): Promise<GaleriItem[]> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('galeri')
+    .select('*')
+    .eq('is_published', true)
+    .order('tanggal', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: false })
+
+  if (error || !data) return []
+  return data as GaleriItem[]
+})

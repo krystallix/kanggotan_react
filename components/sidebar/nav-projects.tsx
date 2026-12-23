@@ -24,14 +24,14 @@ export function NavProjects({
 
     return (
         <SidebarGroup className="group-data-[collapsible=icon]:hidden px-3 py-2">
-            <SidebarGroupLabel className="px-3 text-[10px] font-black uppercase tracking-[0.18em] text-black/35">Generate</SidebarGroupLabel>
+            <SidebarGroupLabel className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Generate</SidebarGroupLabel>
             <SidebarMenu className="gap-1.5">
                 {projects.map((item) => (
                     <SidebarMenuItem key={item.name}>
                         <SidebarMenuButton
                             asChild
                             isActive={pathname === item.url}
-                            className="h-10 rounded-xl px-3 text-sm font-semibold text-black/60 transition-all duration-200 hover:bg-black/5 hover:text-black data-active:bg-transparent data-active:text-[oklch(0.457_0.24_277.023)] data-active:font-black"
+                            className="h-10 rounded-xl px-3 text-sm font-semibold text-muted-foreground transition-all duration-200 hover:bg-secondary hover:text-foreground data-active:bg-primary/10 data-active:text-primary data-active:font-bold"
                         >
                             <Link href={item.url}>
                                 <item.icon className="size-4" />

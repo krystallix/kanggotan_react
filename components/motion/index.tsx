@@ -1,16 +1,20 @@
 "use client"
 
-import { motion, useInView, animate, cubicBezier } from "framer-motion"
+import { MotionConfig, motion, useInView, animate, cubicBezier } from "framer-motion"
 import { useRef, useEffect, useState } from "react"
 
-const easeOut = cubicBezier(0.25, 0.1, 0.25, 1)
+const smoothEase = cubicBezier(0.22, 1, 0.36, 1)
+
+export function MotionProvider({ children }: { children: React.ReactNode }) {
+  return <MotionConfig reducedMotion="user">{children}</MotionConfig>
+}
 
 export function FadeIn({
   children,
   className,
   delay = 0,
-  duration = 0.6,
-  y = 16,
+  duration = 0.55,
+  y = 14,
 }: {
   children: React.ReactNode
   className?: string
@@ -23,8 +27,8 @@ export function FadeIn({
       className={className}
       initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ duration, delay, ease: easeOut }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration, delay, ease: smoothEase }}
     >
       {children}
     </motion.div>
@@ -34,7 +38,7 @@ export function FadeIn({
 export function StaggerChildren({
   children,
   className,
-  stagger = 0.08,
+  stagger = 0.07,
   delay = 0,
 }: {
   children: React.ReactNode
@@ -47,7 +51,7 @@ export function StaggerChildren({
       className={className}
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: "-60px" }}
+      viewport={{ once: true, amount: 0.1 }}
       variants={{
         hidden: {},
         visible: { transition: { staggerChildren: stagger, delayChildren: delay } },
@@ -61,7 +65,7 @@ export function StaggerChildren({
 export function StaggerItem({
   children,
   className,
-  y = 20,
+  y = 16,
 }: {
   children: React.ReactNode
   className?: string
@@ -72,7 +76,7 @@ export function StaggerItem({
       className={className}
       variants={{
         hidden: { opacity: 0, y },
-        visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: easeOut } },
+        visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: smoothEase } },
       }}
     >
       {children}
@@ -85,7 +89,7 @@ export function CountUp({
   suffix = "",
   prefix = "",
   className,
-  duration = 1.4,
+  duration = 1.2,
 }: {
   value: number
   suffix?: string
@@ -94,14 +98,14 @@ export function CountUp({
   duration?: number
 }) {
   const ref = useRef<HTMLSpanElement>(null)
-  const inView = useInView(ref, { once: true, margin: "-60px" })
+  const inView = useInView(ref, { once: true, amount: 0.2 })
   const [display, setDisplay] = useState(0)
 
   useEffect(() => {
     if (!inView) return
     const controls = animate(0, value, {
       duration,
-      ease: [0.16, 1, 0.3, 1],
+      ease: [0.22, 1, 0.36, 1],
       onUpdate: (v) => setDisplay(Math.round(v)),
     })
     return () => controls.stop()
@@ -109,7 +113,9 @@ export function CountUp({
 
   return (
     <span ref={ref} className={className}>
-      {prefix}{display}{suffix}
+      {prefix}
+      {display.toLocaleString("id-ID")}
+      {suffix}
     </span>
   )
 }

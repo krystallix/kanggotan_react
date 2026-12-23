@@ -1,25 +1,27 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Geist_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import NextTopLoader from "nextjs-toploader";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthProvider";
-import { createClient } from "@/lib/supabase/server";
-import { cookies } from "next/headers";
-import { SITE_NAME, SITE_DESCRIPTION, SITE_URL_FALLBACK } from "@/lib/site";
+import { MotionProvider } from "@/components/motion";
+import { Toaster } from "@/components/ui/sonner";
+import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
 });
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(SITE_URL_FALLBACK),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: `${SITE_NAME} | Remaja Masjid At-Ta'awun Kanggotan Lor`,
     template: `%s | ${SITE_NAME}`,
@@ -44,7 +46,7 @@ export const metadata: Metadata = {
     siteName: SITE_NAME,
     title: `${SITE_NAME} | Remaja Masjid At-Ta'awun Kanggotan Lor`,
     description: SITE_DESCRIPTION,
-    url: SITE_URL_FALLBACK,
+    url: SITE_URL,
     locale: "id_ID",
   },
   robots: {
@@ -53,28 +55,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies()
-  const hasSessionCookie = cookieStore.getAll().some((c) => c.name.includes("auth-token"))
-
-  let user = null
-  if (hasSessionCookie) {
-    const supabase = await createClient()
-    const { data: { user: authUser } } = await supabase.auth.getUser()
-    user = authUser
-  }
-
-
   return (
-    <html lang="en" className={inter.variable}>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <AuthProvider User={user}>{children}</AuthProvider>
+    <html
+      lang="id"
+      className={`${plusJakartaSans.variable} ${geistMono.variable}`}
+    >
+      <body className="antialiased selection:bg-primary/15 selection:text-primary">
+        <NextTopLoader color="oklch(0.39 0.11 160)" showSpinner={false} height={2.5} />
+        <SpeedInsights />
+        <MotionProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </MotionProvider>
+        <Toaster position="bottom-right" richColors />
       </body>
     </html>
   );

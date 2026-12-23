@@ -46,8 +46,8 @@ export default function DialogAddArwah({
 
     const [arwahsName, setArwahsName] = useState<string[]>([])
     const [address, setAddress] = useState<string[]>([])
-    const [arwahList, setArwahList] = useState([{
-        id: Date.now(),
+    const [arwahList, setArwahList] = useState(() => [{
+        id: 1,
         greeting: '',
         name: '',
         address: ''

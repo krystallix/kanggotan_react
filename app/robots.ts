@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next"
-import { getSiteUrl } from "@/lib/site"
+import { SITE_URL } from "@/lib/site"
 
-export const dynamic = "force-dynamic"
-
-export default async function robots(): Promise<MetadataRoute.Robots> {
-  const base = await getSiteUrl()
+export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: "*", allow: "/" },
-    sitemap: `${base}/sitemap.xml`,
+    rules: {
+      userAgent: "*",
+      allow: "/",
+      disallow: ["/dashboard", "/dashboard/", "/login"],
+    },
+    sitemap: `${SITE_URL}/sitemap.xml`,
   }
 }

@@ -1,144 +1,211 @@
+import type { Metadata } from "next"
+import Image from "next/image"
+import Link from "next/link"
+import Layout from "@/components/layout/home-layout"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { FadeIn, StaggerChildren, StaggerItem } from "@/components/motion"
+import { ArrowRight, CalendarDays, Phone, ShieldCheck, Users } from "lucide-react"
+import { getOrganisasiProfil, getPengurusActive } from "@/lib/supabase/queries-server"
+import { SITE_URL } from "@/lib/site"
 
-"use client";
+export const revalidate = 300
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import Layout from "@/components/layout/home-layout";
-import { Calendar, Phone } from "lucide-react";
+export const metadata: Metadata = {
+  title: "Profil Organisasi",
+  description:
+    "Profil, visi misi, dan struktur pengurus RISMA Kanggotan Lor di bawah naungan Takmir Masjid At-Ta'awun.",
+  alternates: { canonical: `${SITE_URL}/tentang-kami` },
+}
 
-export default function TentangKamiPage() {
-    return (
-        <Layout>
-            <section className="text-center space-y-3 mt-12">
-                <Badge variant="outline" className="mx-auto">Organisasi Remaja Masjid</Badge>
-                <h1 className="text-3xl font-semibold tracking-tight">
-                    RISMA Kanggotan Lor
-                </h1>
-                <p className=" max-w-2xl mx-auto">
-                    Organisasi berbasis keagamaan di bawah naungan Takmir Masjid At-Ta&apos;awun,
-                    sekaligus aktif memberdayakan masyarakat di lingkungan Kanggotan Lor.
-                </p>
-            </section>
+export default async function TentangKamiPage() {
+  const [profil, pengurusList] = await Promise.all([
+    getOrganisasiProfil(),
+    getPengurusActive(),
+  ])
 
-            <Separator className="my-8" />
-            <main className="mx-auto max-w-5xl px-6">
+  const waHref = `https://wa.me/${profil.whatsapp_number.replace(/[^\d]/g, "")}`
+  const groupedPengurus = pengurusList.reduce<Record<string, typeof pengurusList>>(
+    (acc, item) => {
+      const key = item.divisi || "Pengurus Inti"
+      if (!acc[key]) acc[key] = []
+      acc[key].push(item)
+      return acc
+    },
+    {}
+  )
+  const divisiEntries = Object.entries(groupedPengurus)
 
+  return (
+    <Layout fullBleed>
+      {/* Page Header Band */}
+      <section className="border-b border-border bg-secondary/50">
+        <div className="container mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
+          <FadeIn className="flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-3xl">
+              <p className="mb-2.5 text-sm font-semibold text-primary">
+                Profil organisasi
+              </p>
+              <h1 className="text-4xl font-extrabold tracking-[-0.025em] text-foreground sm:text-5xl">
+                {profil.nama_organisasi}
+              </h1>
+              <p className="mt-4 max-w-[60ch] text-base leading-relaxed text-muted-foreground">
+                {profil.tentang_deskripsi}
+              </p>
+            </div>
+            <div className="hidden shrink-0 items-center justify-center rounded-2xl border border-border bg-card p-4 shadow-xs md:flex">
+              <Image
+                src="/logo-risma.png"
+                alt={`Lambang ${profil.nama_organisasi}`}
+                width={84}
+                height={84}
+                className="object-contain"
+              />
+            </div>
+          </FadeIn>
+        </div>
+      </section>
 
-                <section className="grid gap-6 md:grid-cols-3">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">Visi</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm ">
-                            Mewujudkan generasi muda yang beriman, berilmu, dan berdaya guna
-                            bagi masjid dan masyarakat sekitar.
-                        </CardContent>
-                    </Card>
+      <div className="container mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-18">
+        {/* Visi, Misi, Naungan */}
+        <StaggerChildren stagger={0.07} className="grid gap-6 md:grid-cols-3">
+          <StaggerItem>
+            <div className="h-full rounded-xl border border-border bg-card p-7">
+              <h2 className="mb-2.5 text-sm font-bold text-primary">Visi</h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {profil.visi}
+              </p>
+            </div>
+          </StaggerItem>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">Misi</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm  space-y-2">
-                            <ul className="list-disc pl-4 space-y-1">
-                                <li>Pembinaan ibadah dan akhlak remaja masjid.</li>
-                                <li>Penguatan literasi keagamaan dan keterampilan sosial.</li>
-                                <li>Kolaborasi kegiatan sosial dengan warga Kanggotan Lor.</li>
-                            </ul>
-                        </CardContent>
-                    </Card>
+          <StaggerItem>
+            <div className="h-full rounded-xl border border-border bg-card p-7">
+              <h2 className="mb-2.5 text-sm font-bold text-primary">Misi</h2>
+              <ul className="list-disc space-y-1.5 pl-4 text-sm leading-relaxed text-muted-foreground">
+                {profil.misi.map((item, idx) => (
+                  <li key={idx}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          </StaggerItem>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="text-base">Naungan</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-sm ">
-                            Berada dalam naungan Takmir Masjid At-Ta&apos;awun sebagai wadah pembinaan,
-                            koordinasi, dan pelaksanaan kegiatan kemasjidan.
-                        </CardContent>
-                    </Card>
-                </section>
+          <StaggerItem>
+            <div className="h-full rounded-xl border border-border bg-card p-7">
+              <h2 className="mb-2.5 text-sm font-bold text-primary">Naungan</h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Berada dalam naungan {profil.naungan} sebagai wadah pembinaan, koordinasi, dan pelaksanaan kegiatan kemasjidan di {profil.wilayah}.
+              </p>
+            </div>
+          </StaggerItem>
+        </StaggerChildren>
 
-                <Separator className="my-8" />
+        {/* Struktur & Peran */}
+        <FadeIn delay={0.1} className="mt-14">
+          <Tabs defaultValue="struktur" className="space-y-6">
+            <TabsList className="grid w-full max-w-md grid-cols-2 rounded-xl bg-secondary p-1">
+              <TabsTrigger
+                value="struktur"
+                className="rounded-lg text-sm font-semibold data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs"
+              >
+                <Users className="mr-1.5 size-4" />
+                Struktur pengurus
+              </TabsTrigger>
+              <TabsTrigger
+                value="kegiatan"
+                className="rounded-lg text-sm font-semibold data-[state=active]:bg-card data-[state=active]:text-primary data-[state=active]:shadow-xs"
+              >
+                <ShieldCheck className="mr-1.5 size-4" />
+                Peran &amp; bidang
+              </TabsTrigger>
+            </TabsList>
 
+            <TabsContent value="struktur" className="mt-0 space-y-6">
+              {divisiEntries.map(([divisi, members]) => (
+                <div
+                  key={divisi}
+                  className="rounded-xl border border-border bg-card p-6 sm:p-8"
+                >
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+                      {divisi}
+                    </h2>
+                    {members[0]?.periode && (
+                      <span className="font-mono text-xs font-medium text-muted-foreground">
+                        Periode {members[0].periode}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {members.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-border bg-secondary/40 p-4"
+                      >
+                        <p className="text-xs font-medium text-primary">
+                          {item.jabatan}
+                        </p>
+                        <p className="mt-1 text-base font-bold tracking-tight text-foreground">
+                          {item.nama}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </TabsContent>
 
-                <section>
-                    <Tabs defaultValue="cerita" className="space-y-6">
-                        <TabsList className="grid w-full grid-cols-2">
-                            <TabsTrigger value="struktur">Struktur</TabsTrigger>
-                            <TabsTrigger value="kegiatan">Kegiatan</TabsTrigger>
-                        </TabsList>
-
-
-
-                        <TabsContent value="kegiatan" className="space-y-4">
-                            <div className="grid gap-4 md:grid-cols-2">
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle className="text-base font-bold">Pendukung Kegiatan Masjid</CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="text-sm ">
-                                        Mendukung pelaksanaan kegiatan masjid seperti persiapan dan pelayanan pengajian,
-                                        termasuk pengaturan perlengkapan dan koordinasi teknis bersama Takmir.
-                                    </CardContent>
-                                </Card>
-
-                                <Card>
-                                    <CardHeader>
-                                        <CardTitle className="text-base font-bold">Sosial Masyarakat</CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="text-sm ">
-                                        Bakti lingkungan, sinoman, dan kolaborasi kepemudaan
-                                        untuk memperkuat solidaritas warga Kanggotan Lor.
-                                    </CardContent>
-                                </Card>
-
-
-                            </div>
-                        </TabsContent>
-
-                        <TabsContent value="struktur" className="space-y-4">
-                            <Card>
-                                <CardHeader>
-                                    <CardTitle className="text-base">Struktur Inti</CardTitle>
-                                </CardHeader>
-                                <CardContent className="text-sm ">
-                                    <ul className="list-disc pl-4 space-y-1">
-                                        <li>Pelindung : Takmir Masjid At-Ta&apos;awun</li>
-                                        <li>Ketua : Andi Dwi</li>
-                                        <li>Wakil Ketua : Hera Aulia</li>
-                                        <li>Sekretaris : Annisa Eka</li>
-                                        <li>Bendahara :  Sifa Della</li>
-                                    </ul>
-                                    <p className="mt-3">
-                                        Struktur dapat disesuaikan dengan arahan Takmir Masjid At-Ta&apos;awun
-                                        dan kebutuhan program berjalan.
-                                    </p>
-                                </CardContent>
-                            </Card>
-                        </TabsContent>
-                    </Tabs>
-                </section>
-
-
-
-                <section className="text-center space-y-3 my-8">
-                    <p className="">
-                        Ingin bergabung atau kolaborasi kegiatan di Kanggotan Lor?
+            <TabsContent value="kegiatan" className="mt-0">
+              <div className="grid gap-5 md:grid-cols-2">
+                {profil.peran_bidang.map((bidang, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-xl border border-border bg-card p-7"
+                  >
+                    <h3 className="text-lg font-bold tracking-tight text-foreground">
+                      {bidang.judul}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {bidang.deskripsi}
                     </p>
-                    <div className="flex items-center justify-center gap-3">
-                        <Button>
-                            <Phone />
-                            Hubungi Kami</Button>
-                        <Button variant="outline">
-                            <Calendar />
-                            Lihat Agenda</Button>
-                    </div>
-                </section>
-            </main>
-        </Layout>
-    );
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </FadeIn>
+
+        {/* CTA */}
+        <FadeIn delay={0.14} className="mt-16">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-xl border border-border bg-secondary/60 p-7 sm:flex-row sm:items-center sm:p-9">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-foreground">
+                Ingin bergabung atau kolaborasi kegiatan?
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Hubungi pengurus {profil.nama_organisasi} atau lihat agenda yang sedang berjalan.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98]"
+              >
+                <Phone className="size-4" />
+                Hubungi pengurus
+              </a>
+              <Link
+                href="/kegiatan"
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary active:scale-[0.98]"
+              >
+                <CalendarDays className="size-4" />
+                Lihat agenda
+                <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          </div>
+        </FadeIn>
+      </div>
+    </Layout>
+  )
 }

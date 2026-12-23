@@ -1,29 +1,40 @@
-import Layout from "@/components/layout/home-layout";
-import Link from "next/link";
-import { ArrowRight, SearchX } from "lucide-react";
+import Layout from "@/components/layout/home-layout"
+import Link from "next/link"
+import { ArrowRight, SearchX } from "lucide-react"
 
 export default function NotFound() {
   return (
     <Layout>
-      <section className="py-20">
-        <div className="relative overflow-hidden rounded-[2rem] bg-black px-8 py-16 text-white shadow-2xl shadow-black/10 md:px-14">
-          <div className="absolute inset-0 opacity-18 [background-image:linear-gradient(to_right,rgba(255,255,255,0.22)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.22)_1px,transparent_1px)] [background-size:42px_42px]" />
-          <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-[oklch(0.457_0.24_277.023)]/40 blur-3xl" />
-          <div className="relative max-w-2xl">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-white/70">
-              <SearchX className="size-4" />
-              404 Not Found
-            </div>
-            <h1 className="text-5xl font-black tracking-tight md:text-6xl">Halaman tidak ditemukan</h1>
-            <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/60">
-              Alamat yang kamu buka tidak tersedia atau sudah dipindahkan.
-            </p>
-            <Link href="/" className="mt-8 inline-flex items-center gap-2 rounded-2xl bg-white px-6 py-3 text-sm font-bold text-black transition-all duration-200 hover:-translate-y-0.5">
-              Kembali ke beranda <ArrowRight className="size-4" />
+      <section className="py-16 sm:py-20">
+        <div className="mx-auto max-w-2xl rounded-2xl border border-border bg-card p-8 text-center shadow-xs sm:p-12">
+          <div className="mx-auto mb-5 flex size-12 items-center justify-center rounded-xl bg-secondary text-primary">
+            <SearchX className="size-6" />
+          </div>
+          <p className="font-mono text-xs font-semibold text-primary">
+            404
+          </p>
+          <h1 className="mt-2 text-3xl font-extrabold tracking-[-0.025em] text-foreground sm:text-4xl">
+            Halaman tidak ditemukan
+          </h1>
+          <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+            Alamat yang Anda buka tidak ditemukan atau sudah dipindahkan.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98]"
+            >
+              Kembali ke Beranda <ArrowRight className="size-4" />
+            </Link>
+            <Link
+              href="/kegiatan"
+              className="inline-flex items-center gap-2 rounded-lg border border-border bg-secondary/50 px-5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              Lihat Kegiatan
             </Link>
           </div>
         </div>
       </section>
     </Layout>
-  );
+  )
 }

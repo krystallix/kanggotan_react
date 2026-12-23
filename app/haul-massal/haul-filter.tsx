@@ -24,36 +24,47 @@ export default function HaulFilters({ years, selectedYear, totalResults, search 
         toast.promise(
             (async () => {
                 try {
-                    // Ambil data dari server action
                     const data = await exportHaulData(selectedYear, search);
 
                     if (!data || data.length === 0) {
                         throw new Error("Tidak ada data untuk di-export");
                     }
 
-                    // Buat worksheet dari data
-                    const XLSX = await import("xlsx");
-                    const worksheet = XLSX.utils.json_to_sheet(data);
+                    const { default: writeXlsxFile } = await import("write-excel-file/browser");
 
-                    // Set column widths
-                    worksheet['!cols'] = [
-                        { wch: 5 },  // No
-                        { wch: 25 }, // Nama Pengirim
-                        { wch: 30 }, // Alamat
-                        { wch: 30 }, // Nama Arwah
-                        { wch: 25 }, // Makam
+                    const headerRow = [
+                        { value: "No", fontWeight: "bold" as const },
+                        { value: "Nama Pengirim", fontWeight: "bold" as const },
+                        { value: "Alamat", fontWeight: "bold" as const },
+                        { value: "Nama Arwah", fontWeight: "bold" as const },
+                        { value: "Makam", fontWeight: "bold" as const },
                     ];
 
-                    // Buat workbook baru
-                    const workbook = XLSX.utils.book_new();
-                    XLSX.utils.book_append_sheet(workbook, worksheet, `Haul ${selectedYear}`);
+                    const bodyRows = data.map((row) => [
+                        { type: String, value: row["No"] },
+                        { type: String, value: row["Nama Pengirim"] },
+                        { type: String, value: row["Alamat"] },
+                        { type: String, value: row["Nama Arwah"] },
+                        { type: String, value: row["Makam"] },
+                    ]);
 
-                    // Download file
                     const filename = search
                         ? `Haul_Massal_${selectedYear}_filtered.xlsx`
                         : `Haul_Massal_${selectedYear}.xlsx`;
 
-                    XLSX.writeFile(workbook, filename);
+                    await writeXlsxFile(
+                        [headerRow, ...bodyRows],
+                        {
+                            columns: [
+                                { width: 6 },
+                                { width: 26 },
+                                { width: 30 },
+                                { width: 32 },
+                                { width: 26 },
+                            ],
+                            sheet: `Haul ${selectedYear}`,
+                        }
+                    ).toFile(filename);
 
                     return { count: data.length, filename };
                 } finally {
@@ -61,29 +72,31 @@ export default function HaulFilters({ years, selectedYear, totalResults, search 
                 }
             })(),
             {
-                loading: 'Mengekspor data...',
+                loading: "Mengekspor data...",
                 success: (result) => `Berhasil export ${result.count} data ke ${result.filename}`,
-                error: (err) => err.message || 'Gagal export data',
+                error: (err) => err.message || "Gagal export data",
             }
         );
     };
 
     return (
-        <div className="flex justify-between gap-2 items-center my-4">
-            <div className="flex md:w-2/8 w-2/3">
+        <div className="flex flex-col sm:flex-row justify-between gap-3 sm:items-center my-6">
+            <div className="flex-1 max-w-md">
                 <SearchInput
                     totalResults={totalResults}
-                    placeholder="Cari Nama Pengirim/Nama Arwah..."
+                    placeholder="Cari nama pengirim atau nama arwah..."
                 />
             </div>
-            <div className="flex gap-2">
-                <Button className="hidden md:flex"
+            <div className="flex items-center gap-2 shrink-0">
+                <Button
                     type="button"
+                    variant="outline"
                     onClick={handleExport}
                     disabled={isExporting}
+                    className="rounded-xl active:scale-[0.98] transition-all duration-200"
                 >
-                    <FileDown className="mr-2 h-4 w-4" />
-                    {isExporting ? "Exporting..." : "Export"}
+                    <FileDown className="size-4" />
+                    <span>{isExporting ? "Mengekspor..." : "Export Excel"}</span>
                 </Button>
                 <YearSelect years={years} selectedYear={selectedYear} />
             </div>

@@ -1,26 +1,33 @@
-// middleware.ts
-import { type NextRequest } from 'next/server'
+import { type NextRequest, NextResponse } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
-import { NextResponse } from 'next/server'
+
+const PROTECTED_ROUTES = ['/dashboard']
+const AUTH_ROUTES = ['/login', '/signup']
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  const isProtectedRoute = PROTECTED_ROUTES.some((route) =>
+    pathname.startsWith(route)
+  )
+  const isAuthRoute = AUTH_ROUTES.some((route) =>
+    pathname.startsWith(route)
+  )
+
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.includes('auth-token'))
+
+  // Hindari roundtrip ke Supabase Auth untuk pengunjung anonim di halaman publik
+  if (!isProtectedRoute && !isAuthRoute && !hasAuthCookie) {
+    return NextResponse.next()
+  }
+
   const { supabaseResponse, user } = await updateSession(request)
 
-  const protectedRoutes = ['/dashboard']
-  const authRoutes = ['/login', '/signup']
-  
-  const isProtectedRoute = protectedRoutes.some(route =>
-    request.nextUrl.pathname.startsWith(route)
-  )
-  
-  const isAuthRoute = authRoutes.some(route =>
-    request.nextUrl.pathname.startsWith(route)
-  )
-
-  // Redirect ke login jika belum login & akses protected route
   if (isProtectedRoute && !user) {
     const redirectUrl = new URL('/login', request.url)
-    redirectUrl.searchParams.set('redirectTo', request.nextUrl.pathname)
+    redirectUrl.searchParams.set('redirectTo', pathname)
     return NextResponse.redirect(redirectUrl)
   }
 
@@ -33,13 +40,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match semua request paths kecuali:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public files (images, dll)
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico)$).*)',
   ],
 }

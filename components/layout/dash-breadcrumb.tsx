@@ -1,54 +1,88 @@
 'use client'
 
 import {
-    Breadcrumb,
-    BreadcrumbItem,
-    BreadcrumbLink,
-    BreadcrumbList,
-    BreadcrumbPage,
-    BreadcrumbSeparator,
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
-import { memo } from "react"
+import { Fragment, memo } from "react"
+
+const LABEL_MAP: Record<string, string> = {
+  dashboard: "Dashboard",
+  organisasi: "Organisasi",
+  profil: "Profil & Visi Misi",
+  pengurus: "Struktur Pengurus",
+  konten: "Konten",
+  artikel: "Berita & Artikel",
+  galeri: "Galeri",
+  kegiatan: "Kegiatan",
+  kategori: "Kategori",
+  lomba: "Lomba",
+  pertandingan: "Pertandingan",
+  haul: "Haul Massal",
+  data: "Arsip Data",
+  input: "Input",
+  tools: "Tools",
+  qrcode: "QR Generator",
+  manage: "Manage",
+  users: "Users",
+  settings: "Settings",
+}
+
+const HREF_OVERRIDE: Record<string, string> = {
+  "/dashboard/organisasi": "/dashboard/organisasi/profil",
+  "/dashboard/konten": "/dashboard/konten/artikel",
+  "/dashboard/haul": "/dashboard/haul/data",
+  "/dashboard/tools": "/dashboard/tools/qrcode",
+  "/dashboard/manage": "/dashboard/manage/settings",
+}
 
 function DashBreadcrumb() {
-    const pathname = usePathname()
-    const pathSegments = pathname.split('/').filter((segment) => segment)
+  const pathname = usePathname()
+  const pathSegments = pathname.split("/").filter(Boolean)
 
-    const formatLabel = (segment: string) => {
-        return segment
-            .split('-')
-            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-            .join(' ')
-    }
+  const formatLabel = (segment: string) => {
+    if (LABEL_MAP[segment]) return LABEL_MAP[segment]
+    return segment
+      .split("-")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ")
+  }
 
-    return (
-        <Breadcrumb>
-            <BreadcrumbList>
-                {pathSegments.map((segment, index) => {
-                    const href = '/' + pathSegments.slice(0, index + 1).join('/')
-                    const isLast = index === pathSegments.length - 1
-                    const isFirst = index === 0
+  return (
+    <Breadcrumb>
+      <BreadcrumbList className="text-xs">
+        {pathSegments.map((segment, index) => {
+          const rawHref = "/" + pathSegments.slice(0, index + 1).join("/")
+          const href = HREF_OVERRIDE[rawHref] ?? rawHref
+          const isLast = index === pathSegments.length - 1
+          const isFirst = index === 0
 
-                    return (
-                        <div key={href} className="flex items-center gap-2 text-lg">
-                            {!isFirst && <BreadcrumbSeparator className="hidden md:block" />}
-                            <BreadcrumbItem className={isFirst ? "hidden md:block" : ""}>
-                                {isLast ? (
-                                    <BreadcrumbPage>{formatLabel(segment)}</BreadcrumbPage>
-                                ) : (
-                                    <BreadcrumbLink asChild className="hidden md:block">
-                                        <Link href={href}>{formatLabel(segment)}</Link>
-                                    </BreadcrumbLink>
-                                )}
-                            </BreadcrumbItem>
-                        </div>
-                    )
-                })}
-            </BreadcrumbList>
-        </Breadcrumb>
-    )
+          return (
+            <Fragment key={rawHref}>
+              {!isFirst && <BreadcrumbSeparator className="hidden md:block" />}
+              <BreadcrumbItem className={isFirst ? "hidden md:block" : ""}>
+                {isLast ? (
+                  <BreadcrumbPage className="font-semibold text-foreground">
+                    {formatLabel(segment)}
+                  </BreadcrumbPage>
+                ) : (
+                  <BreadcrumbLink asChild className="hidden md:block">
+                    <Link href={href}>{formatLabel(segment)}</Link>
+                  </BreadcrumbLink>
+                )}
+              </BreadcrumbItem>
+            </Fragment>
+          )
+        })}
+      </BreadcrumbList>
+    </Breadcrumb>
+  )
 }
 
 export default memo(DashBreadcrumb)

@@ -1,78 +1,124 @@
-import DashLayout from "@/components/layout/dash-layout";
-import Link from "next/link";
-import { Activity, ArrowRight, CalendarDays, DatabaseZap, Ghost, Trophy } from "lucide-react";
+import type { Metadata } from "next"
+import DashLayout from "@/components/layout/dash-layout"
+import Link from "next/link"
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Building2,
+  Ghost,
+  Images,
+  Newspaper,
+  QrCode,
+  Trophy,
+  Users,
+} from "lucide-react"
 
-const cards = [
-    {
-        title: "Kegiatan",
-        description: "Kelola agenda, kategori, lomba, pertandingan, dan sponsor kegiatan.",
-        href: "/dashboard/kegiatan",
-        icon: Activity,
-    },
-    {
-        title: "Lomba",
-        description: "Atur lomba, jadwal pertandingan, skor, dan klasemen.",
-        href: "/dashboard/kegiatan/lomba",
-        icon: Trophy,
-    },
-    {
-        title: "Haul",
-        description: "Input dan arsip data arwah untuk haul massal.",
-        href: "/dashboard/haul/data",
-        icon: Ghost,
-    },
-    {
-        title: "Data",
-        description: "Pusat pengelolaan data pendukung RISMA Kanggotan Lor.",
-        href: "/dashboard/data",
-        icon: DatabaseZap,
-    },
+export const metadata: Metadata = {
+  title: "Dashboard Pengurus",
+  robots: { index: false, follow: false },
+}
+
+const modules = [
+  {
+    title: "Profil organisasi",
+    description: "Identitas, visi misi, peran bidang, alamat, WhatsApp, dan Instagram.",
+    href: "/dashboard/organisasi/profil",
+    icon: Building2,
+  },
+  {
+    title: "Struktur pengurus",
+    description: "Nama, jabatan, divisi, periode, dan urutan pengurus aktif.",
+    href: "/dashboard/organisasi/pengurus",
+    icon: Users,
+  },
+  {
+    title: "Berita & artikel",
+    description: "Tulis dan terbitkan kabar kegiatan untuk halaman Blog.",
+    href: "/dashboard/konten/artikel",
+    icon: Newspaper,
+  },
+  {
+    title: "Galeri dokumentasi",
+    description: "Unggah dan kelola foto kegiatan untuk halaman Galeri.",
+    href: "/dashboard/konten/galeri",
+    icon: Images,
+  },
+  {
+    title: "Kegiatan & sponsor",
+    description: "Agenda, kategori program, serta data dan galeri sponsor.",
+    href: "/dashboard/kegiatan",
+    icon: Activity,
+  },
+  {
+    title: "Lomba & klasemen",
+    description: "Lomba, jadwal pertandingan, skor live, dan klasemen.",
+    href: "/dashboard/kegiatan/lomba",
+    icon: Trophy,
+  },
+  {
+    title: "Arsip Haul Massal",
+    description: "Input dan kelola data pengirim serta nama arwah.",
+    href: "/dashboard/haul/data",
+    icon: Ghost,
+  },
+  {
+    title: "QR Code Generator",
+    description: "Buat QR Code tautan kegiatan, klasemen, atau sponsor.",
+    href: "/dashboard/tools/qrcode",
+    icon: QrCode,
+  },
 ]
 
 export default function DashboardPage() {
-    return (
-        <DashLayout>
-            <div className="space-y-6">
-                <section className="relative overflow-hidden rounded-[2rem] bg-[oklch(0.457_0.24_277.023)] p-8 text-white shadow-2xl shadow-black/10 md:p-10">
-                    <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(to_right,rgba(255,255,255,0.24)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.24)_1px,transparent_1px)] [background-size:42px_42px]" />
-                    <div className="absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/20 blur-3xl" />
-                    <div className="relative max-w-3xl">
-                        <p className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-widest text-white/70">
-                            <CalendarDays className="size-4" />
-                            Dashboard RISMA
-                        </p>
-                        <h1 className="text-4xl font-black tracking-tight md:text-6xl">Kelola kegiatan Kanggotan dari satu tempat</h1>
-                        <p className="mt-5 max-w-2xl text-sm leading-relaxed text-white/70">
-                            Panel admin untuk publikasi kegiatan, data haul, lomba, pertandingan, sponsor, dan klasemen.
-                        </p>
-                    </div>
-                </section>
+  return (
+    <DashLayout>
+      <div className="space-y-5">
+        <section className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-foreground">
+              Ringkasan dashboard
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Kelola data organisasi, konten, kegiatan, turnamen, dan arsip dalam satu tempat.
+            </p>
+          </div>
+          <Link
+            href="/"
+            target="_blank"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            Situs publik
+            <ArrowUpRight className="size-3.5" />
+          </Link>
+        </section>
 
-                <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                    {cards.map(({ title, description, href, icon: Icon }) => (
-                        <Link
-                            key={title}
-                            href={href}
-                            className="group relative min-h-48 overflow-hidden rounded-2xl bg-white p-6 shadow-none border border-black/8 transition-all duration-300 hover:-translate-y-1 hover:border-black/20"
-                        >
-                            <div className="absolute -bottom-10 -right-8 h-28 w-24 rotate-12 rounded-[2rem] bg-[oklch(0.457_0.24_277.023)]" />
-                            <div className="absolute -bottom-8 right-14 h-16 w-12 rotate-12 rounded-t-full bg-black" />
-                            <div className="relative z-10 flex h-full flex-col justify-between gap-6">
-                                <div>
-                                    <div className="mb-5 flex size-12 items-center justify-center rounded-2xl bg-[oklch(0.457_0.24_277.023)]/10 text-[oklch(0.457_0.24_277.023)]">
-                                        <Icon className="size-6" />
-                                    </div>
-                                    <h2 className="text-lg font-bold tracking-tight text-black">{title}</h2>
-                                    <p className="mt-2 text-sm leading-relaxed text-black/50">{description}</p>
-                                </div>
-                                <span className="inline-flex items-center gap-2 text-xs font-bold text-black">
-                                    Buka <ArrowRight className="size-3 transition-transform duration-200 group-hover:translate-x-1" />
-                                </span>
-                            </div>
-                        </Link>
-                    ))}
-                </section>
-            </div>
-        </DashLayout>
-    );
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {modules.map(({ title, description, href, icon: Icon }) => (
+            <Link
+              key={title}
+              href={href}
+              className="group flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 transition-all duration-150 hover:border-primary/40 hover:shadow-sm"
+            >
+              <div>
+                <div className="mb-3 flex size-8 items-center justify-center rounded-lg bg-secondary text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                  <Icon className="size-4" />
+                </div>
+                <h2 className="text-sm font-semibold tracking-tight text-foreground group-hover:text-primary">
+                  {title}
+                </h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  {description}
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary">
+                Buka
+                <ArrowRight className="size-3 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </span>
+            </Link>
+          ))}
+        </section>
+      </div>
+    </DashLayout>
+  )
 }

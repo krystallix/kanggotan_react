@@ -19,6 +19,15 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 type SortKey = "sort_order" | "name" | "description" | "icon"
 type SortOrder = "asc" | "desc"
 
+function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
+  if (!active) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
+  return order === "asc" ? (
+    <ArrowUp className="ml-1.5 size-3.5 text-primary" />
+  ) : (
+    <ArrowDown className="ml-1.5 size-3.5 text-primary" />
+  )
+}
+
 export default function KategoriPage() {
   const [kategoriList, setKategoriList] = useState<KegiatanKategori[]>([])
   const [open, setOpen] = useState(false)
@@ -35,7 +44,13 @@ export default function KategoriPage() {
     setKategoriList(data)
   }
 
-  useEffect(() => { fetchData() }, [])
+  useEffect(() => {
+    let active = true
+    getKategoriAllClient().then((data) => {
+      if (active) setKategoriList(data)
+    })
+    return () => { active = false }
+  }, [])
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -55,15 +70,6 @@ export default function KategoriPage() {
     if (valA > valB) return sortOrder === "asc" ? 1 : -1
     return 0
   })
-
-  const SortIcon = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
-    return sortOrder === "asc" ? (
-      <ArrowUp className="ml-1.5 size-3.5 text-primary" />
-    ) : (
-      <ArrowDown className="ml-1.5 size-3.5 text-primary" />
-    )
-  }
 
   const openAdd = () => {
     setEditItem(null)
@@ -112,15 +118,15 @@ export default function KategoriPage() {
 
   return (
     <DashLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between mb-8">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Kategori</h1>
-            <p className="text-sm text-muted-foreground mt-1.5">
+            <h1 className="text-xl font-bold tracking-tight">Kategori</h1>
+            <p className="text-xs text-muted-foreground">
               {kategoriList.length > 0 ? `${kategoriList.length} kategori kegiatan` : "Kelola kategori kegiatan"}
             </p>
           </div>
-          <Button onClick={openAdd}><Plus className="size-4 mr-2" />Tambah Kategori</Button>
+          <Button size="sm" onClick={openAdd}><Plus className="size-3.5 mr-1.5" />Tambah kategori</Button>
         </div>
 
         <div className="overflow-hidden">
@@ -128,16 +134,16 @@ export default function KategoriPage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead onClick={() => handleSort("sort_order")} className="w-12 font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center"># <SortIcon col="sort_order" /></span>
+                  <span className="inline-flex items-center"># <SortIcon active={sortKey === "sort_order"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("name")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Nama <SortIcon col="name" /></span>
+                  <span className="inline-flex items-center">Nama <SortIcon active={sortKey === "name"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("description")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Deskripsi <SortIcon col="description" /></span>
+                  <span className="inline-flex items-center">Deskripsi <SortIcon active={sortKey === "description"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("icon")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Icon <SortIcon col="icon" /></span>
+                  <span className="inline-flex items-center">Icon <SortIcon active={sortKey === "icon"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead className="w-24 font-semibold text-foreground">Aksi</TableHead>
               </TableRow>

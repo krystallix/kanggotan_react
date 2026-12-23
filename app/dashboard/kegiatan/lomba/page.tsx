@@ -15,6 +15,15 @@ import {
 type SortKey = "nama" | "kegiatan_title" | "pic_nama" | "tanggal" | "has_pertandingan"
 type SortOrder = "asc" | "desc"
 
+function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
+  if (!active) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
+  return order === "asc" ? (
+    <ArrowUp className="ml-1.5 size-3.5 text-primary" />
+  ) : (
+    <ArrowDown className="ml-1.5 size-3.5 text-primary" />
+  )
+}
+
 export default function LombaPage() {
   const [data, setData] = useState<(Lomba & { kegiatan?: { title: string } })[]>([])
   const [total, setTotal] = useState(0)
@@ -27,7 +36,15 @@ export default function LombaPage() {
     setTotal(res.total)
   }
 
-  useEffect(() => { fetchData() }, [])
+  useEffect(() => {
+    let active = true
+    getAllLombaPaginatedClient(1, 100).then((res) => {
+      if (!active) return
+      setData(res.data as (Lomba & { kegiatan?: { title: string } })[])
+      setTotal(res.total)
+    })
+    return () => { active = false }
+  }, [])
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -39,8 +56,8 @@ export default function LombaPage() {
   }
 
   const sortedData = [...data].sort((a, b) => {
-    let rawValA = sortKey === "kegiatan_title" ? a.kegiatan?.title : a[sortKey as keyof Lomba]
-    let rawValB = sortKey === "kegiatan_title" ? b.kegiatan?.title : b[sortKey as keyof Lomba]
+    const rawValA = sortKey === "kegiatan_title" ? a.kegiatan?.title : a[sortKey as keyof Lomba]
+    const rawValB = sortKey === "kegiatan_title" ? b.kegiatan?.title : b[sortKey as keyof Lomba]
 
     if (sortKey === "tanggal") {
       const timeA = rawValA ? new Date(rawValA as string).getTime() : 0
@@ -56,15 +73,6 @@ export default function LombaPage() {
     if (valA > valB) return sortOrder === "asc" ? 1 : -1
     return 0
   })
-
-  const SortIcon = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
-    return sortOrder === "asc" ? (
-      <ArrowUp className="ml-1.5 size-3.5 text-primary" />
-    ) : (
-      <ArrowDown className="ml-1.5 size-3.5 text-primary" />
-    )
-  }
 
   const handleDelete = async (id: number) => {
     try {
@@ -99,16 +107,16 @@ export default function LombaPage() {
 
   return (
     <DashLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between mb-8">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Lomba</h1>
-            <p className="text-sm text-muted-foreground mt-1.5">
+            <h1 className="text-xl font-bold tracking-tight">Lomba</h1>
+            <p className="text-xs text-muted-foreground">
               {total > 0 ? `${total} lomba` : "Kelola lomba kegiatan"}
             </p>
           </div>
-          <Button asChild>
-            <Link href="/dashboard/kegiatan/lomba/input"><Plus className="size-4 mr-2" />Tambah Lomba</Link>
+          <Button size="sm" asChild>
+            <Link href="/dashboard/kegiatan/lomba/input"><Plus className="size-3.5 mr-1.5" />Tambah lomba</Link>
           </Button>
         </div>
 
@@ -117,19 +125,19 @@ export default function LombaPage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead onClick={() => handleSort("nama")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Nama <SortIcon col="nama" /></span>
+                  <span className="inline-flex items-center">Nama <SortIcon active={sortKey === "nama"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("kegiatan_title")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Kegiatan <SortIcon col="kegiatan_title" /></span>
+                  <span className="inline-flex items-center">Kegiatan <SortIcon active={sortKey === "kegiatan_title"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("pic_nama")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">PIC <SortIcon col="pic_nama" /></span>
+                  <span className="inline-flex items-center">PIC <SortIcon active={sortKey === "pic_nama"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("tanggal")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Jadwal <SortIcon col="tanggal" /></span>
+                  <span className="inline-flex items-center">Jadwal <SortIcon active={sortKey === "tanggal"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("has_pertandingan")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Turnamen <SortIcon col="has_pertandingan" /></span>
+                  <span className="inline-flex items-center">Turnamen <SortIcon active={sortKey === "has_pertandingan"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead className="w-28 font-semibold text-foreground">Aksi</TableHead>
               </TableRow>
