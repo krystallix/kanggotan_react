@@ -284,3 +284,211 @@ Setiap fase dapat dieksekusi dan diverifikasi secara independen tanpa memecah fi
 - [ ] **Performance:** Halaman publik menggunakan ISR/caching tanpa roundtrip auth untuk pengunjung anonim; tidak ada query ganda/N+1; gambar teroptimasi (`next/image`); Lighthouse Performance ≥ 90.
 - [ ] **UI/UX & Smoothness:** 100% menggunakan semantic design tokens, 0 dead links/broken tabs, animasi 60fps GPU-only dengan dukungan `prefers-reduced-motion`, responsif tanpa horizontal scroll.
 - [ ] **Quality & SEO:** `npx tsc --noEmit`, `npm run lint` (0 errors), dan `npm run build` lulus bersih; `<html lang="id">`, metadata & sitemap lengkap, `error.tsx` tersedia.
+
+
+---
+
+## 7. Master Plan: Pendaftaran & Pembayaran Mandiri Haul Massal (3 Metode)
+
+**Status:** Perencanaan (Belum diimplementasikan di `kanggotan_react`; prasyarat hardening `risewise-services` sudah disiapkan).  
+**Tujuan:** Memangkas beban pengetikan manual panitia (~6.000 arwah/tahun pada bulan Sya'ban) dengan menyediakan pendaftaran mandiri warga yang ramah mobile, **tanpa wajib login**, terintegrasi dengan payment gateway mandiri **GoBiz QRIS Static-to-Dynamic** (`risewise-services`), serta tetap mengakomodasi pembayaran tunai warga desa.
+
+---
+
+### 7.1 Prinsip Utama & Keputusan Arsitektur
+
+1. **Tanpa Login Wajib (Guest Checkout + No. WhatsApp + Kode Pesanan)**
+   - Warga cukup mengisi **Nama Pengirim**, **Alamat**, **No. WhatsApp**, dan daftar **Nama Arwah + Makam**.
+   - Setelah submit, warga menerima **Kode Pesanan** unik (misal `HL26-8F2K`) dan tautan status/kuitansi permanen (`/haul-massal/pesanan/HL26-8F2K`).
+   - Cek status atau cetak ulang kuitansi cukup menggunakan **Kode Pesanan** atau **No. WhatsApp** di `/haul-massal/cek`.
+2. **Fitur Unggulan: "Salin Data Tahun Lalu"**
+   - Memanfaatkan arsip `db_kanggotan2.senders` dan `db_kanggotan2.arwahs` (tersedia sejak 2018).
+   - Warga mengetik nama pengirim tahun sebelumnya → sistem menampilkan daftar leluhurnya → klik **"Gunakan untuk Tahun Ini"** → tambah/hapus jika ada perubahan → lanjut bayar.
+   - Menghemat 80–90% waktu input warga dan meminimalkan salah eja nama/makam.
+3. **Integrasi Payment Gateway (`risewise-services` — GoBiz Static-to-Dynamic)**
+   - Menggunakan Merchant Profile khusus Haul/Masjid dan scoped API Key (`qris:generate`, `transactions:read`).
+   - Strategi nominal wajib **`smart_plus`** atau **`random_plus`** (bukan `exact`) karena semua tagihan Haul adalah kelipatan Rp 5.000. Kode unik dijelaskan transparan kepada warga sebagai kode verifikasi otomatis yang ikut masuk ke kas/infaq Haul.
+   - QRIS ditampilkan **langsung (embedded)** di halaman web Kanggotan agar konsisten secara branding dan terhubung langsung dengan daftar arwah & e-kuitansi.
+   - Expiry QRIS pendek (**20–30 menit**) agar slot nominal unik cepat bebas; pembayaran terlambat dari screenshot tetap terlindungi oleh fitur *late-payment reconcile* 24 jam di `risewise-services`.
+4. **Isolasi Data Belum Bayar (Staging Table + Atomic Promote)**
+   - Pesanan yang masih `pending`, `expired`, atau `cancelled` **tidak pernah** langsung masuk ke tabel publik `senders` & `arwahs`.
+   - Baru setelah berstatus `paid` (otomatis via QRIS atau dikonfirmasi tunai oleh panitia), database menjalankan RPC atomik `promote_haul_order` untuk memindahkan data ke `senders` & `arwahs` sehingga halaman publik `/haul-massal` dan fitur ekspor Excel tetap bersih dan otomatis ter-update.
+
+---
+
+### 7.2 Perbandingan 3 Metode Pendaftaran & Pembayaran
+
+| Aspek | Metode 1: Mandiri + QRIS Otomatis (`qris`) | Metode 2: Mandiri + Bayar Tunai ke Panitia (`cash_panitia`) | Metode 3: Input Manual Panitia (`panitia_manual`) |
+|---|---|---|---|
+| **Target Warga** | Warga / keluarga yang punya m-banking atau e-wallet (DANA, GoPay, OVO, ShopeePay, BRImo, BSI, BCA, Mandiri) | Warga yang tidak punya QRIS/rekening, namun bisa input sendiri (atau dibantu anaknya di HP) | Warga sepuh yang datang langsung membawa kertas catatan & uang tunai |
+| **Input Data** | Mandiri di `/haul-massal/daftar` | Mandiri di `/haul-massal/daftar` | Panitia di `/dashboard/haul/input` (eksisting) |
+| **Hit `risewise-services`?** | **Ya** (`POST /api/payment-gateway/qris`) | **Tidak** (tidak memakai slot nominal unik) | Tidak |
+| **Nominal Tagihan** | `(jumlah_arwah × Rp 5.000) + kode_unik` | Pas `jumlah_arwah × Rp 5.000` | Pas `jumlah_arwah × Rp 5.000` |
+| **Batas Waktu** | 20–30 menit (+ grace late-payment 24 jam) | 7 hari atau s.d. penutupan pendaftaran (H-2 Haul) | Langsung lunas |
+| **Proses Menjadi LUNAS** | Otomatis via Webhook `payment.paid` + polling fallback → RPC `promote_haul_order` | Warga tunjukkan **Kode/QR Booking** + setor cash → Panitia klik **"Terima Tunai & Sahkan"** di dashboard → RPC `promote_haul_order` | Langsung masuk `senders` & `arwahs` |
+| **Fleksibilitas** | Bisa cek status kapan saja & download e-kuitansi PNG | Bisa **alih ke QRIS** dari halaman pesanan bila berubah pikiran sebelum setor cash | Edit/hapus langsung dari `/dashboard/haul/data` |
+
+---
+
+### 7.3 Rancangan Skema Database (`db_kanggotan2`)
+
+Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
+
+1. **`db_kanggotan2.haul_settings`** (konfigurasi per tahun Haul)
+   - `year INTEGER PRIMARY KEY`
+   - `price_per_arwah INTEGER NOT NULL DEFAULT 5000`
+   - `is_open BOOLEAN NOT NULL DEFAULT false` (saklar buka/tutup pendaftaran mandiri)
+   - `open_at TIMESTAMPTZ`, `close_at TIMESTAMPTZ`
+   - `allow_qris BOOLEAN NOT NULL DEFAULT true`
+   - `allow_cash_booking BOOLEAN NOT NULL DEFAULT true`
+   - `qris_expiry_minutes INTEGER NOT NULL DEFAULT 30`
+   - `cash_expiry_days INTEGER NOT NULL DEFAULT 7`
+   - `qris_amount_strategy TEXT NOT NULL DEFAULT 'smart_plus'` (`smart_plus` | `random_plus`)
+   - `panitia_whatsapp TEXT` (nomor WA panitia untuk tombol koreksi typo / bantuan)
+   - `announcement TEXT` (pesan info periode & peruntukan dana)
+
+2. **`db_kanggotan2.haul_orders`** (header pesanan online & booking tunai)
+   - `id BIGSERIAL PRIMARY KEY`
+   - `order_code TEXT NOT NULL UNIQUE` (format ringkas: `HL26-XXXX`)
+   - `year INTEGER NOT NULL`
+   - `sender_name TEXT NOT NULL` (sudah termasuk sapaan, konsisten dengan `senders.name`)
+   - `sender_address TEXT NOT NULL`
+   - `sender_phone TEXT NOT NULL` (normalisasi `628...`, **terproteksi RLS**)
+   - `arwah_count INTEGER NOT NULL CHECK (arwah_count >= 1 AND arwah_count <= 50)`
+   - `price_per_arwah INTEGER NOT NULL`
+   - `subtotal INTEGER NOT NULL` (`arwah_count * price_per_arwah`, selalu dihitung server)
+   - `unique_code INTEGER NOT NULL DEFAULT 0`
+   - `total_amount INTEGER NOT NULL` (`subtotal + unique_code`)
+   - `payment_method TEXT NOT NULL CHECK (payment_method IN ('qris', 'cash_panitia'))`
+   - `payment_status TEXT NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'paid', 'expired', 'cancelled'))`
+   - `needs_manual_review BOOLEAN NOT NULL DEFAULT false`
+   - `gateway_trx_id TEXT UNIQUE` (TRX ID dari `risewise-services`, NULL jika `cash_panitia`)
+   - `gateway_dynamic_qris TEXT` (string EMVCo QRIS dinamis)
+   - `gateway_payer_name TEXT`
+   - `gateway_mutation_id TEXT`
+   - `expires_at TIMESTAMPTZ NOT NULL`
+   - `paid_at TIMESTAMPTZ`
+   - `verified_by TEXT` (`auto-reconcile`, `webhook`, atau email/nama panitia penerima tunai)
+   - `promoted_sender_id BIGINT REFERENCES db_kanggotan2.senders(id) ON DELETE SET NULL`
+   - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`
+   - `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`
+
+3. **`db_kanggotan2.haul_order_items`** (detail daftar arwah per pesanan)
+   - `id BIGSERIAL PRIMARY KEY`
+   - `order_id BIGINT NOT NULL REFERENCES db_kanggotan2.haul_orders(id) ON DELETE CASCADE`
+   - `arwah_name TEXT NOT NULL`
+   - `arwah_address TEXT NOT NULL DEFAULT ''`
+   - `sort_order INTEGER NOT NULL DEFAULT 0`
+
+4. **RPC Atomik: `public.promote_haul_order(...)`**
+   - Parameter: `(p_order_code TEXT, p_verified_by TEXT, p_paid_at TIMESTAMPTZ, p_payer_name TEXT, p_mutation_id TEXT)`
+   - Langkah dalam 1 transaksi database:
+     1. `SELECT * FROM db_kanggotan2.haul_orders WHERE order_code = p_order_code FOR UPDATE;` (row-level lock → mencegah dobel insert jika webhook & polling datang bersamaan).
+     2. Jika `promoted_sender_id IS NOT NULL`, langsung return `promoted_sender_id` (idempotent).
+     3. Insert ke `db_kanggotan2.senders (name, phone, address)` → dapatkan `v_sender_id`.
+     4. Insert seluruh baris `haul_order_items` (urut `sort_order`) ke `db_kanggotan2.arwahs (sender_id, arwah_name, arwah_address)`.
+     5. Update `haul_orders`: `payment_status = 'paid'`, `needs_manual_review = false`, `paid_at = COALESCE(p_paid_at, now())`, `verified_by = p_verified_by`, `promoted_sender_id = v_sender_id`.
+   - **Kebijakan RLS & Privasi:**
+     - `haul_orders` & `haul_order_items`: **tidak ada policy `anon` SELECT/INSERT/UPDATE langsung**. Semua akses publik melalui Next.js Route Handlers (dengan `service_role`) yang mengembalikan data terbatas (masking `sender_phone` menjadi `0812****890`).
+     - Admin authenticated (`role = 'admin'`) dapat membaca/mengelola semua `haul_orders` di dashboard.
+
+---
+
+### 7.4 Rancangan API Routes (`kanggotan_react`)
+
+1. **`POST /api/haul/orders`** — Membuat pesanan baru (Metode 1 `qris` atau Metode 2 `cash_panitia`)
+   - Cek `haul_settings` (pastikan pendaftaran terbuka & metode diizinkan).
+   - Validasi payload dengan Zod (reuse `haulFormSchema`, `arwahSchema`, plus validasi nomor WA Indonesia).
+   - Rate-limit per IP + cek batas maksimal 2 pesanan `cash_panitia` berstatus `pending` per nomor WA (anti-spam).
+   - Hitung `subtotal = arwahs.length * price_per_arwah` **di server**.
+   - Simpan `haul_orders` + `haul_order_items`.
+   - Jika `payment_method === 'qris'`:
+     - Panggil `POST {RISEWISE_API_URL}/api/payment-gateway/qris` dengan header `X-API-Key: {RISEWISE_API_KEY}`, `Idempotency-Key: {order_code}`, body `{ amount: subtotal, externalId: order_code, description: "Haul Massal {year} - {sender_name} ({n} arwah)", amountStrategy, expiryMinutes }`.
+     - Simpan `gateway_trx_id`, `unique_code`, `total_amount`, `gateway_dynamic_qris`, `expires_at` ke `haul_orders`.
+   - Kembalikan `{ orderCode, redirectUrl: "/haul-massal/pesanan/" + orderCode }`.
+
+2. **`GET /api/haul/orders/[code]`** — Mengambil detail pesanan & status (publik, No. WA di-masking).
+
+3. **`POST /api/haul/orders/[code]/check`** — Polling aktif / tombol *"Saya Sudah Bayar"* (Dual-Layer Fallback)
+   - Jika `payment_method === 'qris'` dan status `pending` atau `expired` (dalam grace 24 jam):
+     - Panggil `POST {RISEWISE_API_URL}/api/payment-gateway/transactions/{gateway_trx_id}` dengan `{ action: "check" }`.
+     - Jika respons `transaction.status === "paid"`, langsung panggil RPC `promote_haul_order`.
+     - Jika `transaction.status === "expired"`, sinkronkan status `expired` di `haul_orders`.
+
+4. **`POST /api/haul/orders/[code]/switch-qris`** — Alih metode dari Booking Tunai ke QRIS
+   - Memungkinkan warga yang awalnya memilih Metode 2 (`cash_panitia`, masih `pending`) untuk langsung bayar QRIS tanpa mengetik ulang daftar arwah.
+
+5. **`POST /api/webhooks/risewise`** — Penerima Webhook dari `risewise-services`
+   - Verifikasi `X-Risewise-Signature` menggunakan `HMAC-SHA256(${timestamp}.${rawBody}, RISEWISE_WEBHOOK_SECRET)` dengan `crypto.timingSafeEqual` + validasi selisih `X-Risewise-Timestamp` (±5 menit).
+   - Handle event:
+     - `payment.paid`: cari `haul_orders` berdasarkan `externalId` (`order_code`) → panggil RPC `promote_haul_order`.
+     - `payment.expired`: update `payment_status = 'expired'` hanya jika masih `pending`.
+     - `payment.manual_review`: tandai `needs_manual_review = true` di `haul_orders`.
+
+6. **`GET /api/haul/lookup-previous?q=...&year=...`** — Pencarian arsip tahun lalu untuk fitur *"Salin Data Tahun Lalu"* (hanya mengembalikan `sender_name`, `sender_address`, dan daftar `arwah_name`/`arwah_address` — **tanpa `phone`**).
+
+7. **`GET /api/haul/orders/lookup?query=...`** — Cari pesanan tahun berjalan berdasarkan Kode Pesanan atau No. WA (untuk halaman `/haul-massal/cek`, mengembalikan daftar ringkas dengan data ter-masking).
+
+8. **`POST /api/dashboard/haul/orders/[code]/confirm-cash`** *(khusus admin)* — Verifikasi 1-klik untuk Metode 2 (`cash_panitia`):
+   - Memastikan sesi admin valid, memanggil RPC `promote_haul_order` dengan `verified_by = admin.email`, dan mengembalikan data terbaru.
+
+---
+
+### 7.5 Rancangan Halaman & UX
+
+#### A. Halaman Publik (Warga — Mobile-First)
+1. **Banner CTA di `/haul-massal`** (`app/haul-massal/page.tsx`)
+   - Saat `haul_settings.is_open === true`, tampilkan kartu ajakan menonjol: **"Daftarkan Arwah Mandiri (Rp 5.000/arwah)"** + tombol **"Cek Status Pesanan"**.
+2. **Form Pendaftaran (`/haul-massal/daftar`)**
+   - Header info: tahun Haul, tarif Rp 5.000/arwah, batas akhir pendaftaran, peruntukan dana.
+   - 2 mode mulai cepat: **"Salin Data Tahun Lalu"** (dialog pencarian arsip) atau **"Input Baru"**.
+   - Form pengirim + daftar arwah (adaptasi komponen dari [app/dashboard/haul/input/page.tsx](file:///Users/arbiteros/Documents/kanggotan_react/app/dashboard/haul/input/page.tsx): dropdown sapaan, autocomplete makam & nama, checkbox *"Otomatis samakan makam"*, tombol tambah arwah).
+   - **Auto-save draft** ke `localStorage` agar data tidak hilang jika browser tertutup.
+   - **Peringatan lembut duplikat**: jika nama arwah yang sama sudah terdaftar di tahun berjalan, tampilkan info halus (*"Nama ini sudah didaftarkan oleh pengirim lain, tetap lanjutkan?"*) namun tetap izinkan submit.
+   - **Sticky footer kalkulator**: `6 Arwah × Rp 5.000 = Rp 30.000` + pilihan metode bayar (**QRIS Otomatis** atau **Bayar Tunai di Panitia**).
+   - Langkah **Review** sebelum final submit agar warga mengecek ejaan nama & makam.
+3. **Halaman Pembayaran & E-Kuitansi (`/haul-massal/pesanan/[code]`)**
+   - **Status `pending` (QRIS):** Tampilkan QRIS dinamis (render pakai `qr-code-styling` atau PNG), nominal bayar **PAS** (termasuk kode unik + penjelasan infaq), tombol **Download Gambar QRIS**, countdown expired, polling otomatis tiap 5–10 detik, dan tombol **"Saya Sudah Bayar"**.
+   - **Status `pending` (Tunai Panitia):** Tampilkan **Kartu Booking Tunai** berisi Kode Booking besar (`HL26-XXXX`), QR Kode Booking (untuk di-scan panitia), nominal tunai pas, lokasi/jadwal posko panitia, tombol **Download Kartu Booking**, serta tombol opsional **"Ubah ke Bayar QRIS"**.
+   - **Status `paid` (Semua Metode):** Otomatis berubah menjadi **E-Kuitansi Resmi Haul Massal** (bisa diunduh sebagai PNG memakai `html-to-image` yang sudah ada di `package.json`), tombol **Bagikan ke WhatsApp**, link langsung ke daftar arsip `/haul-massal?search=...`, dan tombol **"Ajukan Koreksi Ejaan ke Panitia"** (membuka WA panitia dengan template pesan + Kode Pesanan).
+   - **Status `expired`:** Informasi kadaluarsa + tombol **"Saya Sudah Terlanjur Bayar (Cek Ulang)"** (memicu *late-payment reconcile* 24 jam) + tombol **"Buat Pesanan Ulang"** (mengisi ulang form dari daftar arwah yang sama).
+4. **Halaman Cek Status (`/haul-massal/cek`)**
+   - Input Kode Pesanan atau No. WhatsApp untuk membuka kembali halaman pembayaran/e-kuitansi.
+
+#### B. Halaman Panitia (Dashboard)
+5. **Kelola Pesanan & Pengaturan Haul (`/dashboard/haul/pesanan`)**
+   - **KPI Rekap Keuangan:** Total Arwah & Nominal per jalur (`QRIS Otomatis`, `Booking Tunai Lunas`, `Input Manual Panitia`, `Menunggu Pembayaran`).
+   - **Tab Filter:** `Booking Tunai (Pending)`, `Menunggu QRIS`, `Butuh Review Manual`, `Lunas`, `Kadaluarsa`.
+   - **Aksi 1-Klik Terima Tunai:** Kolom pencarian cepat (by Kode Booking / Nama / WA) + tombol **"Terima Tunai & Sahkan"** (dengan dialog konfirmasi nominal cash diterima).
+   - **Aksi Sinkronisasi Ulang:** Tombol *"Cek Status GoBiz"* untuk pesanan QRIS yang masih pending/expired.
+   - **Panel Pengaturan Haul:** Saklar buka/tutup pendaftaran, atur tarif, batas waktu, aktif/nonaktifkan metode QRIS atau Tunai, dan nomor WA panitia.
+
+---
+
+### 7.6 Konfigurasi Environment Variables (`kanggotan_react`)
+
+```env
+# Integrasi risewise-services (GoBiz QRIS Static-to-Dynamic)
+RISEWISE_API_URL=https://services.domain-kamu.com
+RISEWISE_API_KEY=rw_pg_live_xxxxxxxxxxxx
+RISEWISE_MERCHANT_ID=mrc_haul_kanggotan
+RISEWISE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxx
+```
+
+---
+
+### 7.7 Roadmap Implementasi & Kriteria Selesai
+
+- [x] **Tahap 0 — Hardening `risewise-services` (Selesai)**
+  - Background sync mutasi GoBiz + reconcile + expiry di `instrumentation.ts` (tiap 15 detik) & endpoint serverless `POST/GET /api/payment-gateway/cron/sync`.
+  - Targeted per-row insert/update & conditional status updates (anti *lost update* `paid -> pending`, anti klaim mutasi ganda, direct lookup >500 transaksi).
+  - Partial unique index `idx_risewise_unique_pending_amount` + auto-retry kode unik saat collision concurrent.
+  - Single-flight lock pada refresh token GoBiz, kenaikan `size: 100` pada fetch mutasi, dan Discord alert otomatis jika sesi GoBiz putus.
+- [ ] **Tahap 1 — Migrasi SQL & RPC (`kanggotan_react`)**
+  - Buat tabel `haul_settings`, `haul_orders`, `haul_order_items`, index, RLS ketat, dan RPC `promote_haul_order`.
+- [ ] **Tahap 2 — Backend API & Integrasi Webhook (`kanggotan_react`)**
+  - Implementasi seluruh API route (`/api/haul/orders/*`, `/api/webhooks/risewise`, `/api/haul/lookup-previous`, `/api/dashboard/haul/orders/*`) + uji sandbox end-to-end dengan `risewise-services`.
+- [ ] **Tahap 3 — UI Warga (`/haul-massal/daftar`, `/pesanan/[code]`, `/cek`)**
+  - Form mobile-first dengan auto-save draft, *"Salin Data Tahun Lalu"*, embedded QRIS, kartu booking tunai, dan e-kuitansi PNG.
+- [ ] **Tahap 4 — Dashboard Panitia (`/dashboard/haul/pesanan`) & Uji Beban**
+  - Rekap 3 jalur (QRIS, Booking Tunai, Manual), konfirmasi tunai 1-klik, saklar buka/tutup pendaftaran, dan uji simulasi concurrent sebelum bulan Sya'ban.
