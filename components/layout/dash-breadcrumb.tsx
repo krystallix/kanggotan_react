@@ -31,6 +31,7 @@ const LABEL_MAP: Record<string, string> = {
   lomba: "Lomba",
   pertandingan: "Pertandingan",
   haul: "Haul Massal",
+  pesanan: "Pesanan Mandiri",
   data: "Arsip Data",
   input: "Input",
   tools: "Tools",

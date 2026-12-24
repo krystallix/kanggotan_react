@@ -8,6 +8,7 @@ import { motion } from "framer-motion"
 import type { User } from "@supabase/supabase-js"
 import {
   Activity,
+  BookHeart,
   Home,
   Images,
   LayoutDashboard,
@@ -47,6 +48,12 @@ const LIST_KEGIATAN = [
     description: "Jadwal kegiatan, daftar lomba, dan klasemen pertandingan.",
     href: "/kegiatan",
     icon: Activity,
+  },
+  {
+    title: "Haul Massal",
+    description: "Daftar nama arwah, pendaftaran mandiri, & arsip Haul Sya'ban.",
+    href: "/haul-massal",
+    icon: BookHeart,
   },
   {
     title: "Galeri Dokumentasi",
@@ -146,7 +153,7 @@ function MobileNav({ isOpen, setIsOpen, user, isLoading, pathname }: MobileNavPr
               <AccordionTrigger className="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground/80 hover:bg-secondary hover:text-foreground hover:no-underline">
                 <span className="flex items-center gap-3">
                   <Activity className="size-4 shrink-0" />
-                  Program &amp; Layanan
+                  Kegiatan
                 </span>
               </AccordionTrigger>
               <AccordionContent className="pb-1 pt-1">
@@ -268,7 +275,7 @@ function DesktopNav({
                 isKegiatanActive ? "text-primary" : "text-foreground/75 hover:text-primary"
               )}
             >
-              Program &amp; Layanan
+              Kegiatan
               {isKegiatanActive && (
                 <motion.span
                   layoutId="org-nav-underline"

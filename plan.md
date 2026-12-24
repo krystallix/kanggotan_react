@@ -324,7 +324,7 @@ Setiap fase dapat dieksekusi dan diverifikasi secara independen tanpa memecah fi
 | **Input Data** | Mandiri di `/haul-massal/daftar` | Mandiri di `/haul-massal/daftar` | Panitia di `/dashboard/haul/input` (eksisting) |
 | **Hit `risewise-services`?** | **Ya** (`POST /api/payment-gateway/qris`) | **Tidak** (tidak memakai slot nominal unik) | Tidak |
 | **Nominal Tagihan** | `(jumlah_arwah × Rp 5.000) + kode_unik` | Pas `jumlah_arwah × Rp 5.000` | Pas `jumlah_arwah × Rp 5.000` |
-| **Batas Waktu** | 20–30 menit (+ grace late-payment 24 jam) | 7 hari atau s.d. penutupan pendaftaran (H-2 Haul) | Langsung lunas |
+| **Batas Waktu** | 20–30 menit (+ grace late-payment 24 jam) | Sampai **tanggal & jam tertentu** (`cash_deadline_at` diatur super admin di `haul_settings`, bukan durasi dari waktu order) | Langsung lunas |
 | **Proses Menjadi LUNAS** | Otomatis via Webhook `payment.paid` + polling fallback → RPC `promote_haul_order` | Warga tunjukkan **Kode/QR Booking** + setor cash → Panitia klik **"Terima Tunai & Sahkan"** di dashboard → RPC `promote_haul_order` | Langsung masuk `senders` & `arwahs` |
 | **Fleksibilitas** | Bisa cek status kapan saja & download e-kuitansi PNG | Bisa **alih ke QRIS** dari halaman pesanan bila berubah pikiran sebelum setor cash | Edit/hapus langsung dari `/dashboard/haul/data` |
 
@@ -336,15 +336,16 @@ Skrip SQL siap pakai tersedia lengkap di **`sql-haul-mandiri.md`** (berisi DDL t
 
 Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
 
-1. **`db_kanggotan2.haul_settings`** (konfigurasi per tahun Haul)
-   - `year INTEGER PRIMARY KEY`
+1. **`db_kanggotan2.haul_settings`** (konfigurasi per tahun Haul — **hanya tampil & dapat diubah oleh `superadmin`**)
+   - `year SMALLINT PRIMARY KEY`
    - `price_per_arwah INTEGER NOT NULL DEFAULT 5000`
    - `is_open BOOLEAN NOT NULL DEFAULT false` (saklar buka/tutup pendaftaran mandiri)
    - `open_at TIMESTAMPTZ`, `close_at TIMESTAMPTZ`
    - `allow_qris BOOLEAN NOT NULL DEFAULT true`
    - `allow_cash_booking BOOLEAN NOT NULL DEFAULT true`
    - `qris_expiry_minutes INTEGER NOT NULL DEFAULT 30`
-   - `cash_expiry_days INTEGER NOT NULL DEFAULT 7`
+   - `cash_deadline_at TIMESTAMPTZ` (batas akhir tetap penyetoran tunai: sampai tanggal & jam tertentu, bukan durasi dari waktu order; jika sudah lewat, opsi metode bayar tunai otomatis tertutup di form warga)
+   - `max_pending_cash_per_phone INTEGER NOT NULL DEFAULT 2` (batas maks booking tunai yang masih `pending`/belum dibayar per No. WA; pesanan yang sudah `paid`/`expired` tidak membatasi — 1 No. WA bebas mendaftar berkali-kali)
    - `qris_amount_strategy TEXT NOT NULL DEFAULT 'smart_plus'` (`smart_plus` | `random_plus`)
    - `panitia_whatsapp TEXT` (nomor WA panitia untuk tombol koreksi typo / bantuan)
    - `announcement TEXT` (pesan info periode & peruntukan dana)
@@ -375,12 +376,13 @@ Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
    - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`
    - `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`
 
-3. **`db_kanggotan2.haul_order_items`** (detail daftar arwah per pesanan)
+3. **`db_kanggotan2.haul_order_items`** (detail daftar arwah per pesanan — ruang tunggu & snapshot transaksi)
    - `id BIGSERIAL PRIMARY KEY`
    - `order_id BIGINT NOT NULL REFERENCES db_kanggotan2.haul_orders(id) ON DELETE CASCADE`
    - `arwah_name TEXT NOT NULL`
    - `arwah_address TEXT NOT NULL DEFAULT ''`
    - `sort_order INTEGER NOT NULL DEFAULT 0`
+   - **Catatan:** `haul_order_items` hanya hidup di tabel staging/transaksi order ini. Begitu `paid`, seluruh arwah & makam di-copy ke `db_kanggotan2.arwahs` milik `sender_id` baru di `db_kanggotan2.senders` (yang menjadi sumber kebenaran arsip publik `/haul-massal`, daftar bacaan hafidz, edit panitia, dan ekspor Excel).
 
 4. **RPC Atomik: `public.promote_haul_order(...)`**
    - Parameter: `(p_order_code TEXT, p_verified_by TEXT, p_paid_at TIMESTAMPTZ, p_payer_name TEXT, p_mutation_id TEXT)`
@@ -391,8 +393,9 @@ Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
      4. Insert seluruh baris `haul_order_items` (urut `sort_order`) ke `db_kanggotan2.arwahs (sender_id, arwah_name, arwah_address)`.
      5. Update `haul_orders`: `payment_status = 'paid'`, `needs_manual_review = false`, `paid_at = COALESCE(p_paid_at, now())`, `verified_by = p_verified_by`, `promoted_sender_id = v_sender_id`.
    - **Kebijakan RLS & Privasi:**
+     - `haul_settings`: publik boleh `SELECT` (untuk cek status buka/tutup, tarif, batas waktu), namun **INSERT/UPDATE/DELETE khusus `superadmin`** (`db_kanggotan2.user_roles.role = 'superadmin'`).
      - `haul_orders` & `haul_order_items`: **tidak ada policy `anon` SELECT/INSERT/UPDATE langsung**. Semua akses publik melalui Next.js Route Handlers (dengan `service_role`) yang mengembalikan data terbatas (masking `sender_phone` menjadi `0812****890`).
-     - Admin authenticated (`role = 'admin'`) dapat membaca/mengelola semua `haul_orders` di dashboard.
+     - Admin/panitia authenticated dapat membaca & mengonfirmasi pesanan di dashboard.
 
 ---
 
@@ -401,7 +404,7 @@ Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
 1. **`POST /api/haul/orders`** — Membuat pesanan baru (Metode 1 `qris` atau Metode 2 `cash_panitia`)
    - Cek `haul_settings` (pastikan pendaftaran terbuka & metode diizinkan).
    - Validasi payload dengan Zod (reuse `haulFormSchema`, `arwahSchema`, plus validasi nomor WA Indonesia).
-   - Rate-limit per IP + cek batas maksimal 2 pesanan `cash_panitia` berstatus `pending` per nomor WA (anti-spam).
+   - Rate-limit per IP + untuk `cash_panitia`: cek `cash_deadline_at` belum terlewat (set `expires_at = cash_deadline_at`, atau fallback `close_at` / `+24 jam` bila belum diisi) & cek batas `max_pending_cash_per_phone` (hanya menghitung yang masih `pending`/belum dibayar; yang sudah `paid` tidak dibatasi).
    - Hitung `subtotal = arwahs.length * price_per_arwah` **di server**.
    - Simpan `haul_orders` + `haul_order_items`.
    - Jika `payment_method === 'qris'`:
@@ -429,10 +432,13 @@ Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
 
 6. **`GET /api/haul/lookup-previous?q=...&year=...`** — Pencarian arsip tahun lalu untuk fitur *"Salin Data Tahun Lalu"* (hanya mengembalikan `sender_name`, `sender_address`, dan daftar `arwah_name`/`arwah_address` — **tanpa `phone`**).
 
-7. **`GET /api/haul/orders/lookup?query=...`** — Cari pesanan tahun berjalan berdasarkan Kode Pesanan atau No. WA (untuk halaman `/haul-massal/cek`, mengembalikan daftar ringkas dengan data ter-masking).
+7. **`GET /api/haul/orders/lookup?query=...`** — Tracking pesanan oleh warga (`/haul-massal/cek`):
+   - Mendukung pencarian dengan **Kode Pesanan** (`HL26-XXXX`) → langsung mengarahkan ke `/haul-massal/pesanan/[code]`, ATAU dengan **Nomor WA lengkap** (exact match min. 10 digit, normalisasi `08`/`62`/`+62`, rate-limit per IP) → mengembalikan **seluruh list riwayat pesanan** milik nomor WA tersebut (`Lunas`, `Menunggu Bayar`, `Kadaluarsa`) dari terbaru, dengan No. WA ter-masking (`0812****890`).
 
-8. **`POST /api/dashboard/haul/orders/[code]/confirm-cash`** *(khusus admin)* — Verifikasi 1-klik untuk Metode 2 (`cash_panitia`):
-   - Memastikan sesi admin valid, memanggil RPC `promote_haul_order` dengan `verified_by = admin.email`, dan mengembalikan data terbaru.
+8. **`POST /api/dashboard/haul/orders/[code]/confirm-cash`** *(khusus admin/panitia)* — Verifikasi 1-klik untuk Metode 2 (`cash_panitia`):
+   - Memastikan sesi admin valid, memanggil RPC `promote_haul_order` dengan `verified_by = admin.email`, dan mengembalikan data terbaru (termasuk mengizinkan panitia tetap mensahkan order `expired` bila warga menyetor tunai langsung ke posko).
+
+9. **`PUT /api/dashboard/haul/settings`** *(khusus `superadmin`)* — Menyimpan konfigurasi `haul_settings` (tarif, saklar buka/tutup, `cash_deadline_at` tanggal & jam, strategi QRIS, nomor WA panitia). Memverifikasi `role = 'superadmin'` di `db_kanggotan2.user_roles`.
 
 ---
 
@@ -454,16 +460,18 @@ Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
    - **Status `pending` (Tunai Panitia):** Tampilkan **Kartu Booking Tunai** berisi Kode Booking besar (`HL26-XXXX`), QR Kode Booking (untuk di-scan panitia), nominal tunai pas, lokasi/jadwal posko panitia, tombol **Download Kartu Booking**, serta tombol opsional **"Ubah ke Bayar QRIS"**.
    - **Status `paid` (Semua Metode):** Otomatis berubah menjadi **E-Kuitansi Resmi Haul Massal** (bisa diunduh sebagai PNG memakai `html-to-image` yang sudah ada di `package.json`), tombol **Bagikan ke WhatsApp**, link langsung ke daftar arsip `/haul-massal?search=...`, dan tombol **"Ajukan Koreksi Ejaan ke Panitia"** (membuka WA panitia dengan template pesan + Kode Pesanan).
    - **Status `expired`:** Informasi kadaluarsa + tombol **"Saya Sudah Terlanjur Bayar (Cek Ulang)"** (memicu *late-payment reconcile* 24 jam) + tombol **"Buat Pesanan Ulang"** (mengisi ulang form dari daftar arwah yang sama).
-4. **Halaman Cek Status (`/haul-massal/cek`)**
-   - Input Kode Pesanan atau No. WhatsApp untuk membuka kembali halaman pembayaran/e-kuitansi.
+4. **Halaman Cek & Lacak Pesanan (`/haul-massal/cek`)**
+   - **Pesanan Terakhir di HP Ini (Otomatis):** Membaca daftar `order_code` yang tersimpan di `localStorage` browser warga sehingga warga cukup 1 tap tanpa mengetik ulang.
+   - **Cari dengan Kode Pesanan (`HL26-XXXX`):** Langsung membuka halaman detail/kuitansi pesanan tersebut.
+   - **Cari dengan Nomor WhatsApp Lengkap:** Memunculkan **semua list riwayat pesanan** milik nomor WA tersebut (baik yang `Lunas`, `Menunggu Bayar`, maupun `Kadaluarsa`) beserta badge status, nominal, metode bayar, dan tombol buka detail/e-kuitansi.
 
 #### B. Halaman Panitia (Dashboard)
-5. **Kelola Pesanan & Pengaturan Haul (`/dashboard/haul/pesanan`)**
+5. **Kelola Pesanan Haul (`/dashboard/haul/pesanan`)**
    - **KPI Rekap Keuangan:** Total Arwah & Nominal per jalur (`QRIS Otomatis`, `Booking Tunai Lunas`, `Input Manual Panitia`, `Menunggu Pembayaran`).
    - **Tab Filter:** `Booking Tunai (Pending)`, `Menunggu QRIS`, `Butuh Review Manual`, `Lunas`, `Kadaluarsa`.
-   - **Aksi 1-Klik Terima Tunai:** Kolom pencarian cepat (by Kode Booking / Nama / WA) + tombol **"Terima Tunai & Sahkan"** (dengan dialog konfirmasi nominal cash diterima).
+   - **Aksi 1-Klik Terima Tunai:** Kolom pencarian cepat (by Kode Booking / Nama / WA) + tombol **"Terima Tunai & Sahkan"** (dengan dialog konfirmasi nominal cash diterima; juga tersedia di tab Kadaluarsa bila warga setor telat langsung ke panitia).
    - **Aksi Sinkronisasi Ulang:** Tombol *"Cek Status GoBiz"* untuk pesanan QRIS yang masih pending/expired.
-   - **Panel Pengaturan Haul:** Saklar buka/tutup pendaftaran, atur tarif, batas waktu, aktif/nonaktifkan metode QRIS atau Tunai, dan nomor WA panitia.
+   - **Panel Pengaturan Haul *(Khusus Super Admin)*:** Hanya tampil dan bisa disimpan jika `isSuperAdmin === true` — mengatur saklar buka/tutup pendaftaran, tarif, **batas waktu penyetoran tunai (`cash_deadline_at`: tanggal & jam)**, aktif/nonaktifkan metode QRIS atau Tunai, batas pending tunai per WA, dan nomor WA panitia.
 
 ---
 
@@ -486,14 +494,14 @@ RISEWISE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxx
   - Targeted per-row insert/update & conditional status updates (anti *lost update* `paid -> pending`, anti klaim mutasi ganda, direct lookup >500 transaksi).
   - Partial unique index `idx_risewise_unique_pending_amount` + auto-retry kode unik saat collision concurrent.
   - Single-flight lock pada refresh token GoBiz, kenaikan `size: 100` pada fetch mutasi, dan Discord alert otomatis jika sesi GoBiz putus.
-- [ ] **Tahap 1 — Migrasi SQL & RPC (`kanggotan_react`)**
-  - Buat tabel `haul_settings`, `haul_orders`, `haul_order_items`, index, RLS ketat, dan RPC `promote_haul_order`.
-- [ ] **Tahap 2 — Backend API & Integrasi Webhook (`kanggotan_react`)**
-  - Implementasi seluruh API route (`/api/haul/orders/*`, `/api/webhooks/risewise`, `/api/haul/lookup-previous`, `/api/dashboard/haul/orders/*`) + uji sandbox end-to-end dengan `risewise-services`.
-- [ ] **Tahap 3 — UI Warga (`/haul-massal/daftar`, `/pesanan/[code]`, `/cek`)**
-  - Form mobile-first dengan auto-save draft, *"Salin Data Tahun Lalu"*, embedded QRIS, kartu booking tunai, dan e-kuitansi PNG.
-- [ ] **Tahap 4 — Dashboard Panitia (`/dashboard/haul/pesanan`) & Uji Beban**
-  - Rekap 3 jalur (QRIS, Booking Tunai, Manual), konfirmasi tunai 1-klik, saklar buka/tutup pendaftaran, dan uji simulasi concurrent sebelum bulan Sya'ban.
+- [x] **Tahap 1 — Migrasi SQL & RPC (`kanggotan_react`)**
+  - Skrip SQL lengkap tersedia di `sql-haul-mandiri.md` (`haul_settings`, `haul_orders`, `haul_order_items`, index, RLS ketat khusus `superadmin` untuk `haul_settings`, dan RPC `promote_haul_order`).
+- [x] **Tahap 2 — Backend API & Integrasi Webhook (`kanggotan_react`)**
+  - Seluruh API route (`/api/haul/*`, `/api/webhooks/risewise`, `/api/dashboard/haul/*`) selesai diimplementasikan.
+- [x] **Tahap 3 — UI Warga (`/haul-massal/daftar`, `/pesanan/[code]`, `/cek`)**
+  - Form mobile-first dengan auto-save draft, *"Salin Data Tahun Lalu"*, embedded QRIS, kartu booking tunai, pelacakan 3 cara, dan e-kuitansi PNG.
+- [x] **Tahap 4 — Dashboard Panitia (`/dashboard/haul/pesanan`) & Super Admin Settings**
+  - Rekap 3 jalur (QRIS, Booking Tunai, Manual), konfirmasi tunai 1-klik, dan panel pengaturan Haul khusus `superadmin` (termasuk `cash_deadline_at` tanggal & jam tetap).
 
 
 ---

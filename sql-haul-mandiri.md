@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS db_kanggotan2.haul_settings (
   allow_qris BOOLEAN NOT NULL DEFAULT true,
   allow_cash_booking BOOLEAN NOT NULL DEFAULT true,
   qris_expiry_minutes INTEGER NOT NULL DEFAULT 30 CHECK (qris_expiry_minutes BETWEEN 5 AND 1440),
-  cash_expiry_days INTEGER NOT NULL DEFAULT 7 CHECK (cash_expiry_days BETWEEN 1 AND 60),
+  cash_deadline_at TIMESTAMPTZ,
   max_pending_cash_per_phone INTEGER NOT NULL DEFAULT 2 CHECK (max_pending_cash_per_phone BETWEEN 1 AND 20),
   qris_amount_strategy TEXT NOT NULL DEFAULT 'smart_plus'
     CHECK (qris_amount_strategy IN ('smart_plus', 'random_plus', 'smart_minus', 'random_minus', 'exact')),
@@ -229,19 +229,37 @@ $$;
 -- 5. ROW LEVEL SECURITY (RLS) — PRIVASI NO. WA TERJAGA KETAT
 -- ============================================================================
 
--- 5.1 haul_settings: publik boleh baca konfigurasi (tarif, buka/tutup), hanya admin ubah
+-- 5.1 haul_settings: publik boleh baca konfigurasi (tarif, buka/tutup, batas waktu),
+--     namun HANYA superadmin (db_kanggotan2.user_roles.role = 'superadmin') yang boleh ubah.
 ALTER TABLE db_kanggotan2.haul_settings ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "public read haul_settings" ON db_kanggotan2.haul_settings;
 DROP POLICY IF EXISTS "auth write haul_settings" ON db_kanggotan2.haul_settings;
+DROP POLICY IF EXISTS "superadmin write haul_settings" ON db_kanggotan2.haul_settings;
 
 CREATE POLICY "public read haul_settings" ON db_kanggotan2.haul_settings
   FOR SELECT USING (true);
 
-CREATE POLICY "auth write haul_settings" ON db_kanggotan2.haul_settings
+CREATE POLICY "superadmin write haul_settings" ON db_kanggotan2.haul_settings
   FOR ALL TO authenticated
-  USING ((select auth.uid()) IS NOT NULL)
-  WITH CHECK ((select auth.uid()) IS NOT NULL);
+  USING (
+    EXISTS (
+      SELECT 1
+      FROM db_kanggotan2.user_roles ur
+      WHERE ur.user_id = (select auth.uid())
+        AND ur.role = 'superadmin'
+        AND ur.is_active = true
+    )
+  )
+  WITH CHECK (
+    EXISTS (
+      SELECT 1
+      FROM db_kanggotan2.user_roles ur
+      WHERE ur.user_id = (select auth.uid())
+        AND ur.role = 'superadmin'
+        AND ur.is_active = true
+    )
+  );
 
 -- 5.2 haul_orders: TIDAK ADA akses langsung anon (cegah kebocoran sender_phone).
 --     Akses warga dilakukan lewat Next.js API Route (service_role) dengan masking No. WA.
@@ -307,7 +325,8 @@ INSERT INTO db_kanggotan2.haul_settings (
   allow_qris,
   allow_cash_booking,
   qris_expiry_minutes,
-  cash_expiry_days,
+  cash_deadline_at,
+  max_pending_cash_per_phone,
   qris_amount_strategy
 )
 VALUES (
@@ -317,7 +336,8 @@ VALUES (
   true,
   true,
   30,
-  7,
+  NULL,
+  2,
   'smart_plus'
 )
 ON CONFLICT (year) DO NOTHING;

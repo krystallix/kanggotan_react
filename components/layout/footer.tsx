@@ -65,6 +65,8 @@ export function Footer() {
             <ul className="space-y-2.5 text-sm">
               {[
                 { label: "Agenda & Kegiatan", href: "/kegiatan" },
+                { label: "Haul Massal", href: "/haul-massal" },
+                { label: "Lacak Pesanan Haul", href: "/haul-massal/cek" },
                 { label: "Portal Pengurus", href: "/login" },
               ].map(({ label, href }) => (
                 <li key={href}>

@@ -1,16 +1,19 @@
 import type { Metadata } from "next"
+import Link from "next/link"
 import Layout from "@/components/layout/home-layout"
 import {
   getArwahsCountServer,
   getSendersCountServer,
   getSendersWithArwahs,
 } from "@/lib/supabase/queries-server"
+import { getHaulSettingsForYear } from "@/lib/haul/server"
+import { formatRupiah, isRegistrationOpen } from "@/types/haul-order"
 import HaulFilters from "@/app/haul-massal/haul-filter"
 import HaulTable from "./haul-table"
 import { HaulPagination } from "./haul-pagination"
 import { CloseableAlert } from "@/components/alert"
 import { FadeIn } from "@/components/motion"
-import { Users, BookHeart } from "lucide-react"
+import { Users, BookHeart, ArrowRight, Search, Sparkles } from "lucide-react"
 import { SITE_URL } from "@/lib/site"
 
 export const metadata: Metadata = {
@@ -51,11 +54,14 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
     (_, i) => currentYear - i
   )
 
-  const [response, sendersCount, arwahsCount] = await Promise.all([
+  const [response, sendersCount, arwahsCount, settingsRes] = await Promise.all([
     getSendersWithArwahs(YEAR, PAGE, PAGESIZE, SEARCH),
     getSendersCountServer(YEAR),
     getArwahsCountServer(YEAR),
+    getHaulSettingsForYear(currentYear),
   ])
+  const haulSettings = settingsRes.settings
+  const registrationOpen = isRegistrationOpen(haulSettings)
 
   const OFFSET = (PAGE - 1) * PAGESIZE
   const data =
@@ -115,6 +121,48 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
             </div>
           </div>
         </FadeIn>
+
+        {/* Banner Pendaftaran Mandiri & Lacak Pesanan */}
+        <div className="mb-6 flex flex-col justify-between gap-4 rounded-2xl border border-primary/25 bg-primary/[0.04] p-4 sm:flex-row sm:items-center sm:p-5">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
+              <Sparkles className="size-3.5" />
+              <span>
+                {registrationOpen
+                  ? `Pendaftaran Mandiri Haul ${currentYear} Dibuka`
+                  : `Layanan Pesanan Mandiri Haul ${currentYear}`}
+              </span>
+            </div>
+            <p className="text-sm font-bold text-foreground">
+              {registrationOpen
+                ? `Kirim nama arwah langsung dari HP — ${formatRupiah(haulSettings.price_per_arwah)} / arwah`
+                : "Sudah pernah mendaftar mandiri? Cek status & unduh e-kuitansi Anda."}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {registrationOpen
+                ? "Tanpa login, bisa salin data tahun lalu, bayar via QRIS otomatis atau tunai di panitia."
+                : "Lacak pesanan menggunakan Kode Pesanan atau Nomor WhatsApp."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/haul-massal/cek"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <Search className="size-3.5" />
+              Lacak Pesanan
+            </Link>
+            {registrationOpen && (
+              <Link
+                href="/haul-massal/daftar"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+              >
+                Daftar Sekarang
+                <ArrowRight className="size-3.5" />
+              </Link>
+            )}
+          </div>
+        </div>
 
         <div className="mb-4 max-w-xl">
           <CloseableAlert />

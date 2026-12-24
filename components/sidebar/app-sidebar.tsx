@@ -39,6 +39,7 @@ const mainMenu: NavMainItem[] = [
     icon: Ghost,
     isActive: true,
     items: [
+      { title: "Pesanan Mandiri", url: "/dashboard/haul/pesanan" },
       { title: "Input Arwah", url: "/dashboard/haul/input" },
       { title: "Arsip Data", url: "/dashboard/haul/data" },
     ],
