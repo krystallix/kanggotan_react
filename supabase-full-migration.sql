@@ -702,23 +702,32 @@ GRANT ALL ON db_kanggotan2.user_roles TO service_role;
 
 
 -- ============================================================================
--- 9. DATA RISMA (PRA, RISMA, Pengurus) — db_kanggotan2.data_risma
+-- 9. DATA RISMA (roles TEXT[] + jabatan) — db_kanggotan2.data_risma
+-- Pengurus selalu memiliki role 'risma'; PRA terpisah dari 'risma'/'pengurus'.
 -- ============================================================================
 
 CREATE TABLE IF NOT EXISTS db_kanggotan2.data_risma (
   id BIGSERIAL PRIMARY KEY,
-  kategori TEXT NOT NULL CHECK (kategori IN ('pra', 'risma', 'pengurus')),
   nama TEXT NOT NULL,
   rt TEXT NOT NULL DEFAULT '',
-  role TEXT NOT NULL DEFAULT '',
+  roles TEXT[] NOT NULL DEFAULT ARRAY['risma']::TEXT[],
+  jabatan TEXT NOT NULL DEFAULT '',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT chk_data_risma_roles_nonempty
+    CHECK (cardinality(roles) > 0),
+  CONSTRAINT chk_data_risma_pengurus_has_risma
+    CHECK (NOT ('pengurus' = ANY(roles)) OR ('risma' = ANY(roles))),
+  CONSTRAINT chk_data_risma_pra_separate
+    CHECK (NOT ('pra' = ANY(roles)) OR NOT ('risma' = ANY(roles) OR 'pengurus' = ANY(roles)))
 );
 
-CREATE INDEX IF NOT EXISTS idx_data_risma_kategori_nama
-  ON db_kanggotan2.data_risma (kategori, nama);
-CREATE INDEX IF NOT EXISTS idx_data_risma_kategori_rt
-  ON db_kanggotan2.data_risma (kategori, rt);
+CREATE INDEX IF NOT EXISTS idx_data_risma_roles_gin
+  ON db_kanggotan2.data_risma USING GIN (roles);
+CREATE INDEX IF NOT EXISTS idx_data_risma_nama
+  ON db_kanggotan2.data_risma (nama);
+CREATE INDEX IF NOT EXISTS idx_data_risma_rt
+  ON db_kanggotan2.data_risma (rt);
 
 DROP TRIGGER IF EXISTS trg_data_risma_updated_at ON db_kanggotan2.data_risma;
 CREATE TRIGGER trg_data_risma_updated_at
@@ -753,3 +762,119 @@ REVOKE ALL ON db_kanggotan2.data_risma FROM anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON db_kanggotan2.data_risma TO authenticated;
 GRANT USAGE, SELECT ON SEQUENCE db_kanggotan2.data_risma_id_seq TO authenticated;
 GRANT ALL ON db_kanggotan2.data_risma TO service_role;
+
+-- ============================================================================
+-- 10. DOKUMEN RISMA (Undangan, Surat Izin, Pawartos) — raw data only
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS db_kanggotan2.dokumen_risma (
+  id BIGSERIAL PRIMARY KEY,
+  jenis TEXT NOT NULL CHECK (jenis IN ('undangan', 'surat_izin', 'pawartos')),
+  nomor_surat TEXT NOT NULL DEFAULT '',
+  judul TEXT NOT NULL,
+  tanggal_surat DATE NOT NULL DEFAULT CURRENT_DATE,
+  payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+  verify_token TEXT UNIQUE,
+  signed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_by TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_dokumen_risma_verify_token
+  ON db_kanggotan2.dokumen_risma (verify_token);
+
+CREATE INDEX IF NOT EXISTS idx_dokumen_risma_jenis_tanggal
+  ON db_kanggotan2.dokumen_risma (jenis, tanggal_surat DESC, id DESC);
+
+DROP TRIGGER IF EXISTS trg_dokumen_risma_updated_at ON db_kanggotan2.dokumen_risma;
+CREATE TRIGGER trg_dokumen_risma_updated_at
+  BEFORE UPDATE ON db_kanggotan2.dokumen_risma
+  FOR EACH ROW EXECUTE FUNCTION db_kanggotan2.set_updated_at();
+
+ALTER TABLE db_kanggotan2.dokumen_risma ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "auth read dokumen_risma" ON db_kanggotan2.dokumen_risma;
+DROP POLICY IF EXISTS "auth insert dokumen_risma" ON db_kanggotan2.dokumen_risma;
+DROP POLICY IF EXISTS "auth update dokumen_risma" ON db_kanggotan2.dokumen_risma;
+DROP POLICY IF EXISTS "auth delete dokumen_risma" ON db_kanggotan2.dokumen_risma;
+
+CREATE POLICY "auth read dokumen_risma" ON db_kanggotan2.dokumen_risma
+  FOR SELECT TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth insert dokumen_risma" ON db_kanggotan2.dokumen_risma
+  FOR INSERT TO authenticated
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth update dokumen_risma" ON db_kanggotan2.dokumen_risma
+  FOR UPDATE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL)
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth delete dokumen_risma" ON db_kanggotan2.dokumen_risma
+  FOR DELETE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+REVOKE ALL ON db_kanggotan2.dokumen_risma FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON db_kanggotan2.dokumen_risma TO authenticated;
+GRANT USAGE, SELECT ON SEQUENCE db_kanggotan2.dokumen_risma_id_seq TO authenticated;
+GRANT ALL ON db_kanggotan2.dokumen_risma TO service_role;
+
+-- ============================================================================
+-- 11. TANDA TANGAN GLOBAL (db_kanggotan2.dokumen_ttd)
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS db_kanggotan2.dokumen_ttd (
+  id BIGSERIAL PRIMARY KEY,
+  nama TEXT NOT NULL,
+  jabatan TEXT NOT NULL DEFAULT 'Sekretaris',
+  image_url TEXT NOT NULL,
+  is_default BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_dokumen_ttd_updated_at ON db_kanggotan2.dokumen_ttd;
+CREATE TRIGGER trg_dokumen_ttd_updated_at
+  BEFORE UPDATE ON db_kanggotan2.dokumen_ttd
+  FOR EACH ROW EXECUTE FUNCTION db_kanggotan2.set_updated_at();
+
+ALTER TABLE db_kanggotan2.dokumen_ttd ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "auth read dokumen_ttd" ON db_kanggotan2.dokumen_ttd;
+DROP POLICY IF EXISTS "auth insert dokumen_ttd" ON db_kanggotan2.dokumen_ttd;
+DROP POLICY IF EXISTS "auth update dokumen_ttd" ON db_kanggotan2.dokumen_ttd;
+DROP POLICY IF EXISTS "auth delete dokumen_ttd" ON db_kanggotan2.dokumen_ttd;
+
+CREATE POLICY "auth read dokumen_ttd" ON db_kanggotan2.dokumen_ttd
+  FOR SELECT TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth insert dokumen_ttd" ON db_kanggotan2.dokumen_ttd
+  FOR INSERT TO authenticated
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth update dokumen_ttd" ON db_kanggotan2.dokumen_ttd
+  FOR UPDATE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL)
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth delete dokumen_ttd" ON db_kanggotan2.dokumen_ttd
+  FOR DELETE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+REVOKE ALL ON db_kanggotan2.dokumen_ttd FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON db_kanggotan2.dokumen_ttd TO authenticated;
+GRANT USAGE, SELECT ON SEQUENCE db_kanggotan2.dokumen_ttd_id_seq TO authenticated;
+GRANT ALL ON db_kanggotan2.dokumen_ttd TO service_role;
+
+INSERT INTO db_kanggotan2.dokumen_ttd (nama, jabatan, image_url, is_default)
+SELECT
+  'Annisa Eka',
+  'Sekretaris',
+  'https://db.arkane.my.id/storage/v1/object/public/sponsors/ttd/ttd-annisa-eka.png',
+  true
+WHERE NOT EXISTS (
+  SELECT 1 FROM db_kanggotan2.dokumen_ttd WHERE nama = 'Annisa Eka'
+);

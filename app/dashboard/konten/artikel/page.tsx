@@ -145,10 +145,10 @@ export default function ArtikelDashboardPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Berita &amp; artikel
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {list.length > 0
                 ? `${list.length} artikel terdaftar`
                 : "Kelola tulisan dan kabar kegiatan untuk halaman Blog."}
@@ -208,14 +208,14 @@ export default function ArtikelDashboardPage() {
                   <TableRow key={item.id}>
                     <TableCell className="py-2.5">
                       <p className="text-sm font-medium text-foreground">{item.judul}</p>
-                      <p className="font-mono text-[11px] text-muted-foreground">/{item.slug}</p>
+                      <p className="text-xs text-muted-foreground">/{item.slug}</p>
                     </TableCell>
                     <TableCell className="py-2.5 text-xs text-muted-foreground">
                       {item.penulis}
                     </TableCell>
                     <TableCell className="py-2.5">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           item.is_published
                             ? "bg-primary/10 text-primary"
                             : "bg-secondary text-muted-foreground"

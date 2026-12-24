@@ -504,28 +504,27 @@ RISEWISE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxx
 **Tujuan:** Menyediakan pendataan terpusat untuk anggota **PRA**, **RISMA**, dan **Pengurus** di Dashboard dengan kolom **Nama**, **RT**, dan **Role**, terpisah dari tabel publik `pengurus` (halaman Tentang Kami) dan terlindungi RLS khusus internal pengurus.
 
 ### 8.1 Struktur Menu & Rute
-- **Sidebar (`components/sidebar/app-sidebar.tsx`):** Menu **Data RISMA** dengan 3 sub-menu:
-  - **PRA** → `/dashboard/data-risma/pra` (`app/dashboard/data-risma/pra/page.tsx`)
-  - **RISMA** → `/dashboard/data-risma/risma` (`app/dashboard/data-risma/risma/page.tsx`)
-  - **Pengurus** → `/dashboard/data-risma/pengurus` (`app/dashboard/data-risma/pengurus/page.tsx`)
-- **Komponen Reusable:** `components/dashboard/data-risma-manager.tsx`
-  - Tabel kolom **No, Nama, RT, Role, Aksi**.
-  - Pencarian cepat berdasarkan Nama / RT / Role + filter dropdown **RT** dinamis.
-  - Dialog Tambah & Edit (mendukung pindah kategori antar `PRA` / `RISMA` / `Pengurus`).
-  - Dialog konfirmasi hapus + tombol **Export Excel (`.xlsx`)** via `write-excel-file/browser`.
-- **Breadcrumb & Ringkasan:** Terhubung di `components/layout/dash-breadcrumb.tsx` dan `app/dashboard/page.tsx`.
+- **Sidebar (`components/sidebar/app-sidebar.tsx`):** 1 menu tunggal **Data RISMA** → `/dashboard/data-risma` (`app/dashboard/data-risma/page.tsx`), dengan 3 tab di dalam halaman:
+  - **RISMA** (`/dashboard/data-risma`) — seluruh anggota dengan role `risma` (termasuk Pengurus).
+  - **Pengurus** (`/dashboard/data-risma?tab=pengurus`) — anggota dengan role `pengurus` (otomatis juga memiliki role `risma`).
+  - **PRA** (`/dashboard/data-risma?tab=pra`) — anggota dengan role `pra` (terpisah dari `risma`/`pengurus`).
+- **Komponen:** `components/dashboard/data-risma-manager.tsx`
+  - Tabel kolom **No, Nama, RT, Roles, Jabatan, Aksi**, badge count per tab, pencarian cepat, filter dropdown **RT** dinamis.
+  - Dialog Tambah & Edit dengan multi-role toggle (`RISMA`, `Pengurus`, `PRA`) dan kolom `Jabatan` opsional.
+  - Dialog konfirmasi hapus + tombol **Export Excel (`.xlsx`)** per tab via `write-excel-file/browser`.
+- **Breadcrumb & Ringkasan:** Terhubung di `components/layout/dash-breadcrumb.tsx` dan `app/dashboard/page.tsx`. Rute lama (`/pra`, `/risma`, `/pengurus`) otomatis redirect ke tab masing-masing.
 
 ### 8.2 Skema SQL & RLS (`db_kanggotan2.data_risma`)
-- Skrip SQL standalone siap pakai tersedia di **`sql-data-risma.sql`** dan sudah digabung ke **`supabase-full-migration.sql`** (Bagian 9).
+- Skrip SQL standalone siap pakai tersedia di **`sql-data-risma.sql`** (idempotent untuk instalasi baru maupun upgrade) dan sudah digabung ke **`supabase-full-migration.sql`** (Bagian 9). Seed 135 anggota RISMA tersedia di **`seed_data_risma.sql`**.
 - **Struktur Kolom:**
   - `id BIGSERIAL PRIMARY KEY`
-  - `kategori TEXT NOT NULL CHECK (kategori IN ('pra', 'risma', 'pengurus'))`
   - `nama TEXT NOT NULL`
   - `rt TEXT NOT NULL DEFAULT ''`
-  - `role TEXT NOT NULL DEFAULT ''`
+  - `roles TEXT[] NOT NULL DEFAULT ARRAY['risma']::TEXT[]` (constraints: tidak kosong, `pengurus` wajib menyertakan `risma`, `pra` terpisah dari `risma`/`pengurus`)
+  - `jabatan TEXT NOT NULL DEFAULT ''`
   - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`
   - `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`
-- **Index & Trigger:** Composite index `(kategori, nama)` dan `(kategori, rt)` + trigger `trg_data_risma_updated_at`.
+- **Index & Trigger:** GIN index pada `roles` + index pada `nama` dan `rt` + trigger `trg_data_risma_updated_at`.
 - **Keamanan (RLS):** Akses `anon` dicabut total (`REVOKE ALL`); `SELECT / INSERT / UPDATE / DELETE` hanya diizinkan untuk user `authenticated` (`(select auth.uid()) IS NOT NULL`) dan `service_role`.
 
 ### 8.3 Checklist

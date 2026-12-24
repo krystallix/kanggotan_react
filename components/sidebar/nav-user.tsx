@@ -54,17 +54,17 @@ export function NavUser({
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <SidebarMenuButton
-                            className="h-11 rounded-lg border border-border bg-card px-2.5 shadow-none transition-colors duration-150 hover:bg-secondary/50 data-[state=open]:bg-secondary/50"
+                            className="h-12 rounded-lg border border-border bg-card px-2.5 shadow-none transition-colors duration-150 hover:bg-secondary/50 data-[state=open]:bg-secondary/50"
                         >
-                            <Avatar className="h-7 w-7 rounded-lg">
+                            <Avatar className="h-8 w-8 rounded-lg">
                                 <AvatarImage src={user.avatar} alt={user.name} />
-                                <AvatarFallback className="rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">R</AvatarFallback>
+                                <AvatarFallback className="rounded-lg bg-primary text-xs font-bold text-primary-foreground">R</AvatarFallback>
                             </Avatar>
                             <div className="grid flex-1 text-left leading-tight">
-                                <span className="truncate text-xs font-semibold text-foreground">{user.name}</span>
-                                <span className="truncate text-[10px] text-muted-foreground">{user.email}</span>
+                                <span className="truncate text-sm font-semibold text-foreground">{user.name}</span>
+                                <span className="truncate text-xs text-muted-foreground">{user.email}</span>
                             </div>
-                            <UserRound className="ml-auto size-3.5 text-muted-foreground" />
+                            <UserRound className="ml-auto size-4 text-muted-foreground" />
                         </SidebarMenuButton>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent

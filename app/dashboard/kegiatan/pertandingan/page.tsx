@@ -103,8 +103,8 @@ export default function PertandinganPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Pertandingan</h1>
-            <p className="text-xs text-muted-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Pertandingan</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {total > 0 ? `${total} pertandingan` : "Kelola jadwal pertandingan"}
             </p>
           </div>
@@ -192,7 +192,7 @@ export default function PertandinganPage() {
                     </TableCell>
                     <TableCell>
                       {p.skor_a !== null ? (
-                        <span className="font-mono text-sm font-bold tabular-nums">
+                        <span className="text-sm font-bold tabular-nums">
                           {p.skor_a} – {p.skor_b}
                         </span>
                       ) : <span className="italic text-muted-foreground/50">—</span>}

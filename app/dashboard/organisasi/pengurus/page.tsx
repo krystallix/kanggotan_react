@@ -139,10 +139,10 @@ export default function PengurusDashboardPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Struktur pengurus
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {list.length > 0
                 ? `${list.length} pengurus terdaftar`
                 : "Kelola susunan pengurus yang tampil di halaman Profil Organisasi."}
@@ -213,7 +213,7 @@ export default function PengurusDashboardPage() {
                     <TableCell className="font-semibold text-foreground">{item.nama}</TableCell>
                     <TableCell className="text-sm text-foreground">{item.jabatan}</TableCell>
                     <TableCell className="text-sm text-muted-foreground">{item.divisi}</TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
+                    <TableCell className="text-sm text-muted-foreground tabular-nums">
                       {item.periode || "—"}
                     </TableCell>
                     <TableCell>

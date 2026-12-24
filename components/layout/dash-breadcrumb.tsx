@@ -20,6 +20,9 @@ const LABEL_MAP: Record<string, string> = {
   "data-risma": "Data RISMA",
   pra: "PRA",
   risma: "RISMA",
+  undangan: "Buat Undangan",
+  "surat-izin": "Buat Surat Izin",
+  pawartos: "Buat Pawartos",
   konten: "Konten",
   artikel: "Berita & Artikel",
   galeri: "Galeri",
@@ -39,7 +42,6 @@ const LABEL_MAP: Record<string, string> = {
 
 const HREF_OVERRIDE: Record<string, string> = {
   "/dashboard/organisasi": "/dashboard/organisasi/profil",
-  "/dashboard/data-risma": "/dashboard/data-risma/pra",
   "/dashboard/konten": "/dashboard/konten/artikel",
   "/dashboard/haul": "/dashboard/haul/data",
   "/dashboard/tools": "/dashboard/tools/qrcode",
@@ -65,7 +67,7 @@ function DashBreadcrumb() {
 
   return (
     <Breadcrumb>
-      <BreadcrumbList className="text-xs">
+      <BreadcrumbList className="text-sm">
         {pathSegments.map((segment, index) => {
           const rawHref = "/" + pathSegments.slice(0, index + 1).join("/")
           const href = HREF_OVERRIDE[rawHref] ?? rawHref

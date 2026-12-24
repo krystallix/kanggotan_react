@@ -153,10 +153,10 @@ export default function GaleriDashboardPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Galeri dokumentasi
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {list.length > 0
                 ? `${list.length} foto dokumentasi`
                 : "Kelola foto dokumentasi untuk halaman Galeri."}
@@ -234,12 +234,12 @@ export default function GaleriDashboardPage() {
                     <TableCell className="py-2 text-xs text-muted-foreground">
                       {item.kategori || "—"}
                     </TableCell>
-                    <TableCell className="py-2 font-mono text-xs text-muted-foreground tabular-nums">
+                    <TableCell className="py-2 text-sm text-muted-foreground tabular-nums">
                       {item.tanggal || "—"}
                     </TableCell>
                     <TableCell className="py-2">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
                           item.is_published
                             ? "bg-primary/10 text-primary"
                             : "bg-secondary text-muted-foreground"

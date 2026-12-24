@@ -121,8 +121,8 @@ export default function KategoriPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Kategori</h1>
-            <p className="text-xs text-muted-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Kategori</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {kategoriList.length > 0 ? `${kategoriList.length} kategori kegiatan` : "Kelola kategori kegiatan"}
             </p>
           </div>
@@ -172,7 +172,7 @@ export default function KategoriPage() {
                     <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                       {k.description || <span className="italic text-muted-foreground/50">—</span>}
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground font-mono">{k.icon}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{k.icon}</TableCell>
                     <TableCell>
                       <div className="flex gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
                         <Button variant="ghost" size="icon" onClick={() => openEdit(k)} className="hover:bg-accent">

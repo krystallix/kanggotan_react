@@ -110,8 +110,8 @@ export default function LombaPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Lomba</h1>
-            <p className="text-xs text-muted-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Lomba</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {total > 0 ? `${total} lomba` : "Kelola lomba kegiatan"}
             </p>
           </div>

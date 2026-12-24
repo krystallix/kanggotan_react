@@ -1,57 +1,80 @@
-export type DataRismaKategori = "pra" | "risma" | "pengurus"
+export type DataRismaRole = "risma" | "pengurus" | "pra"
+
+export type DataRismaTab = DataRismaRole
 
 export type DataRisma = {
   id: number
-  kategori: DataRismaKategori
   nama: string
   rt: string
-  role: string
+  roles: DataRismaRole[]
+  jabatan: string
   created_at?: string
   updated_at?: string
 }
 
 export type DataRismaFormValues = {
-  kategori: DataRismaKategori
   nama: string
   rt: string
-  role: string
+  roles: DataRismaRole[]
+  jabatan: string
 }
 
-export const DATA_RISMA_KATEGORI_LIST: { value: DataRismaKategori; label: string }[] = [
-  { value: "pra", label: "PRA" },
-  { value: "risma", label: "RISMA" },
-  { value: "pengurus", label: "Pengurus" },
-]
+export const DATA_RISMA_ROLE_LABELS: Record<DataRismaRole, string> = {
+  risma: "RISMA",
+  pengurus: "Pengurus",
+  pra: "PRA",
+}
 
-export const DATA_RISMA_META: Record<
-  DataRismaKategori,
+export const DATA_RISMA_TABS: {
+  value: DataRismaTab
+  label: string
+  title: string
+  description: string
+  jabatanPlaceholder: string
+  emptyText: string
+}[] = [
   {
-    label: string
-    title: string
-    description: string
-    rolePlaceholder: string
-    emptyText: string
-  }
-> = {
-  pra: {
-    label: "PRA",
-    title: "Data PRA",
-    description: "Kelola data anggota PRA berdasarkan Nama, RT, dan Role.",
-    rolePlaceholder: "mis. Anggota, Koordinator PRA",
-    emptyText: "Belum ada data anggota PRA.",
-  },
-  risma: {
+    value: "risma",
     label: "RISMA",
     title: "Data RISMA",
-    description: "Kelola data anggota RISMA berdasarkan Nama, RT, dan Role.",
-    rolePlaceholder: "mis. Anggota, Seksi Humas, Seksi Perlengkapan",
+    description: "Seluruh anggota dengan role RISMA (termasuk Pengurus).",
+    jabatanPlaceholder: "mis. Ketua, Sekretaris, Sie Humas (opsional)",
     emptyText: "Belum ada data anggota RISMA.",
   },
-  pengurus: {
+  {
+    value: "pengurus",
     label: "Pengurus",
     title: "Data Pengurus",
-    description: "Kelola data pengurus RISMA berdasarkan Nama, RT, dan Role.",
-    rolePlaceholder: "mis. Ketua, Wakil Ketua, Sekretaris, Bendahara",
-    emptyText: "Belum ada data pengurus.",
+    description: "Anggota RISMA yang memiliki role Pengurus.",
+    jabatanPlaceholder: "mis. Ketua, Wakil Ketua, Sekretaris, Bendahara",
+    emptyText: "Belum ada anggota dengan role Pengurus.",
   },
+  {
+    value: "pra",
+    label: "PRA",
+    title: "Data PRA",
+    description: "Anggota PRA (terpisah dari RISMA).",
+    jabatanPlaceholder: "mis. Koordinator PRA (opsional)",
+    emptyText: "Belum ada data anggota PRA.",
+  },
+]
+
+export const DATA_RISMA_TAB_MAP = Object.fromEntries(
+  DATA_RISMA_TABS.map((tab) => [tab.value, tab])
+) as Record<DataRismaTab, (typeof DATA_RISMA_TABS)[number]>
+
+/**
+ * Normalisasi roles agar selalu konsisten:
+ * - 'pra' selalu berdiri sendiri (terpisah dari 'risma'/'pengurus')
+ * - 'pengurus' selalu menyertakan 'risma'
+ * - urutan kanonik: ['risma', 'pengurus'] atau ['risma'] atau ['pra']
+ */
+export function normalizeDataRismaRoles(roles: DataRismaRole[]): DataRismaRole[] {
+  if (roles.includes("pra")) return ["pra"]
+  const set = new Set<DataRismaRole>(roles)
+  if (set.has("pengurus")) set.add("risma")
+  const ordered: DataRismaRole[] = []
+  if (set.has("risma")) ordered.push("risma")
+  if (set.has("pengurus")) ordered.push("pengurus")
+  return ordered.length > 0 ? ordered : ["risma"]
 }

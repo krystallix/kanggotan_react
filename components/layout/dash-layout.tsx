@@ -10,33 +10,47 @@ import {
 import DashBreadcrumb from "@/components/layout/dash-breadcrumb"
 import { memo, ReactNode } from "react"
 
-const DashContent = memo(({ children }: { children: ReactNode }) => {
-  return (
-    <SidebarInset className="relative overflow-x-clip bg-background">
-      <header className="sticky top-0 z-40 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background/90 backdrop-blur-xl">
-        <div className="flex items-center gap-2 px-3 sm:px-4">
-          <SidebarTrigger className="-ml-1 size-7" />
-          <Separator
-            orientation="vertical"
-            className="mr-1.5 data-[orientation=vertical]:h-4"
-          />
-          <DashBreadcrumb />
-        </div>
-      </header>
-      <main className="relative z-10 px-3 py-4 sm:px-5 sm:py-5">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
-    </SidebarInset>
-  )
-})
+const DashContent = memo(
+  ({ children, fullWidth = false }: { children: ReactNode; fullWidth?: boolean }) => {
+    return (
+      <SidebarInset className="relative overflow-x-clip bg-background font-sans text-sm">
+        <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 backdrop-blur-xl">
+          <div className="flex items-center gap-2 px-4 sm:px-6">
+            <SidebarTrigger className="-ml-1 size-8" />
+            <Separator
+              orientation="vertical"
+              className="mr-1.5 data-[orientation=vertical]:h-4"
+            />
+            <DashBreadcrumb />
+          </div>
+        </header>
+        <main className="relative z-10 px-4 py-5 sm:px-6 sm:py-6">
+          <div
+            className={`mx-auto w-full transition-[max-width] duration-300 ease-out ${
+              fullWidth ? "max-w-[1920px]" : "max-w-6xl"
+            }`}
+          >
+            {children}
+          </div>
+        </main>
+      </SidebarInset>
+    )
+  }
+)
 
 DashContent.displayName = "DashContent"
 
-export default function DashLayout({ children }: { children: React.ReactNode }) {
+export default function DashLayout({
+  children,
+  fullWidth = false,
+}: {
+  children: React.ReactNode
+  fullWidth?: boolean
+}) {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <DashContent>{children}</DashContent>
+      <DashContent fullWidth={fullWidth}>{children}</DashContent>
     </SidebarProvider>
   )
 }

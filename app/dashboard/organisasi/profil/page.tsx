@@ -125,10 +125,10 @@ export default function OrganisasiProfilDashboardPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Profil organisasi
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Atur identitas, visi misi, peran bidang, dan kontak resmi situs.
             </p>
           </div>

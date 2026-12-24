@@ -178,10 +178,10 @@ export default function ManageUsersPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Manajemen user
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Kelola akses &amp; role khusus project RISMA Kanggotan (terpisah dari project Supabase lain).
             </p>
           </div>
@@ -237,7 +237,7 @@ export default function ManageUsersPage() {
                           <p className="text-sm font-medium text-foreground">
                             {u.full_name || "Pengurus"}
                             {isSelf && (
-                              <span className="ml-1.5 rounded bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                              <span className="ml-1.5 rounded bg-secondary px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                                 Anda
                               </span>
                             )}
@@ -269,7 +269,7 @@ export default function ManageUsersPage() {
                             type="button"
                             disabled={isSelf}
                             onClick={() => handleToggleActive(u)}
-                            className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-opacity disabled:opacity-60 ${
+                            className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium transition-opacity disabled:opacity-60 ${
                               u.is_active
                                 ? "bg-primary/10 text-primary"
                                 : "bg-secondary text-muted-foreground"

@@ -441,10 +441,10 @@ export default function InputArwah() {
         {/* Clean Header */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
               Input Haul Massal
             </h1>
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-sm text-muted-foreground">
               Tambahkan data pengirim dan daftar arwah yang didoakan.
             </p>
           </div>
@@ -614,7 +614,7 @@ export default function InputArwah() {
                         )}
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-semibold text-muted-foreground">
+                          <span className="text-xs font-semibold text-muted-foreground tabular-nums">
                             Arwah #{index + 1}
                           </span>
                           <div className="flex items-center gap-1.5">
@@ -831,7 +831,7 @@ export default function InputArwah() {
                 <TableBody>
                   {arwahList.map((arwah, index) => (
                     <TableRow key={arwah.id} className="hover:bg-secondary/30">
-                      <TableCell className="px-4 py-2.5 font-mono text-xs text-muted-foreground tabular-nums">
+                      <TableCell className="px-4 py-2.5 text-sm text-muted-foreground tabular-nums">
                         {index === 0 ? "1." : ""}
                       </TableCell>
                       <TableCell className="px-3 py-2.5 text-sm font-medium capitalize text-foreground">
@@ -845,7 +845,7 @@ export default function InputArwah() {
                         {index === 0 ? sender.address.trim() || "—" : ""}
                       </TableCell>
                       <TableCell className="px-3 py-2.5 text-sm capitalize text-foreground">
-                        <span className="mr-1.5 font-mono text-xs text-muted-foreground">
+                        <span className="mr-1.5 text-xs text-muted-foreground tabular-nums">
                           {index + 1}.
                         </span>
                         {arwah.name.trim() ? `${arwah.greeting} ${arwah.name}` : "—"}

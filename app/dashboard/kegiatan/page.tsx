@@ -96,8 +96,8 @@ export default function KegiatanDashboardPage() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Kegiatan</h1>
-            <p className="text-xs text-muted-foreground">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Kegiatan</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {total > 0
                 ? `${total} kegiatan${hasFilter ? " (difilter)" : ""}`
                 : "Belum ada kegiatan"}
@@ -174,7 +174,7 @@ export default function KegiatanDashboardPage() {
                       <h3 className="font-semibold text-foreground">{item.title}</h3>
                       <p className="text-xs text-muted-foreground mt-1">{item.kategori_name}</p>
                     </div>
-                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                    <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
                       item.is_published
                         ? 'bg-green-50 text-green-700 border border-green-200/50'
                         : 'bg-zinc-50 text-zinc-500 border border-zinc-200/50'

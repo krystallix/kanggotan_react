@@ -55,13 +55,14 @@ const mainMenu: NavMainItem[] = [
   },
   {
     title: "Data RISMA",
-    url: "/dashboard/data-risma/pra",
+    url: "/dashboard/data-risma",
     icon: Users,
     isActive: true,
     items: [
-      { title: "PRA", url: "/dashboard/data-risma/pra" },
-      { title: "RISMA", url: "/dashboard/data-risma/risma" },
-      { title: "Pengurus", url: "/dashboard/data-risma/pengurus" },
+      { title: "Anggota", url: "/dashboard/data-risma" },
+      { title: "Buat Undangan", url: "/dashboard/data-risma/undangan" },
+      { title: "Buat Surat Izin", url: "/dashboard/data-risma/surat-izin" },
+      { title: "Buat Pawartos", url: "/dashboard/data-risma/pawartos" },
     ],
   },
   {
@@ -122,28 +123,28 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   return (
     <Sidebar variant="sidebar" className="border-r border-border bg-sidebar" {...props}>
-      <SidebarHeader className="p-2">
+      <SidebarHeader className="p-2.5">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
               asChild
-              className="h-11 rounded-lg border border-border bg-card px-2.5 shadow-none hover:bg-secondary/50"
+              className="h-12 rounded-lg border border-border bg-card px-2.5 shadow-none hover:bg-secondary/50"
             >
               <Link href="/">
-                <div className="flex aspect-square size-7 items-center justify-center overflow-hidden rounded-md border border-border bg-card p-0.5">
+                <div className="flex aspect-square size-8 items-center justify-center overflow-hidden rounded-md border border-border bg-card p-0.5">
                   <Image
                     src="/logo-risma.png"
                     alt="Logo RISMA Kanggotan Lor"
-                    width={22}
-                    height={22}
+                    width={24}
+                    height={24}
                     className="object-contain"
                   />
                 </div>
                 <div className="grid flex-1 text-left leading-tight">
-                  <span className="truncate text-xs font-bold tracking-tight text-foreground">
+                  <span className="truncate text-sm font-bold tracking-tight text-foreground">
                     RISMA Kanggotan
                   </span>
-                  <span className="truncate text-[10px] text-muted-foreground">
+                  <span className="truncate text-xs text-muted-foreground">
                     Portal Pengurus
                   </span>
                 </div>

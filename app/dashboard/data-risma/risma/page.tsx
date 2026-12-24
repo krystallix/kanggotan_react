@@ -1,11 +1,5 @@
-import type { Metadata } from "next"
-import DataRismaManager from "@/components/dashboard/data-risma-manager"
+import { redirect } from "next/navigation"
 
-export const metadata: Metadata = {
-  title: "Data RISMA · Data RISMA",
-  robots: { index: false, follow: false },
-}
-
-export default function DataRismaAnggotaPage() {
-  return <DataRismaManager kategori="risma" />
+export default function DataRismaRismaRedirect() {
+  redirect("/dashboard/data-risma")
 }
