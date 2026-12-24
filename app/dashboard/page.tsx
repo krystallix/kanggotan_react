@@ -33,6 +33,12 @@ const modules = [
     icon: Users,
   },
   {
+    title: "Data RISMA",
+    description: "Data anggota PRA, RISMA, dan Pengurus beserta RT dan Role.",
+    href: "/dashboard/data-risma/pra",
+    icon: Users,
+  },
+  {
     title: "Berita & artikel",
     description: "Tulis dan terbitkan kabar kegiatan untuk halaman Blog.",
     href: "/dashboard/konten/artikel",

@@ -17,6 +17,9 @@ const LABEL_MAP: Record<string, string> = {
   organisasi: "Organisasi",
   profil: "Profil & Visi Misi",
   pengurus: "Struktur Pengurus",
+  "data-risma": "Data RISMA",
+  pra: "PRA",
+  risma: "RISMA",
   konten: "Konten",
   artikel: "Berita & Artikel",
   galeri: "Galeri",
@@ -36,17 +39,23 @@ const LABEL_MAP: Record<string, string> = {
 
 const HREF_OVERRIDE: Record<string, string> = {
   "/dashboard/organisasi": "/dashboard/organisasi/profil",
+  "/dashboard/data-risma": "/dashboard/data-risma/pra",
   "/dashboard/konten": "/dashboard/konten/artikel",
   "/dashboard/haul": "/dashboard/haul/data",
   "/dashboard/tools": "/dashboard/tools/qrcode",
   "/dashboard/manage": "/dashboard/manage/settings",
 }
 
+const FULL_PATH_LABEL: Record<string, string> = {
+  "/dashboard/data-risma/pengurus": "Pengurus",
+}
+
 function DashBreadcrumb() {
   const pathname = usePathname()
   const pathSegments = pathname.split("/").filter(Boolean)
 
-  const formatLabel = (segment: string) => {
+  const formatLabel = (segment: string, rawHref: string) => {
+    if (FULL_PATH_LABEL[rawHref]) return FULL_PATH_LABEL[rawHref]
     if (LABEL_MAP[segment]) return LABEL_MAP[segment]
     return segment
       .split("-")
@@ -69,11 +78,11 @@ function DashBreadcrumb() {
               <BreadcrumbItem className={isFirst ? "hidden md:block" : ""}>
                 {isLast ? (
                   <BreadcrumbPage className="font-semibold text-foreground">
-                    {formatLabel(segment)}
+                    {formatLabel(segment, rawHref)}
                   </BreadcrumbPage>
                 ) : (
                   <BreadcrumbLink asChild className="hidden md:block">
-                    <Link href={href}>{formatLabel(segment)}</Link>
+                    <Link href={href}>{formatLabel(segment, rawHref)}</Link>
                   </BreadcrumbLink>
                 )}
               </BreadcrumbItem>

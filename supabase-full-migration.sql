@@ -699,3 +699,57 @@ CREATE POLICY "user read own role" ON db_kanggotan2.user_roles
 REVOKE ALL ON db_kanggotan2.user_roles FROM anon, authenticated;
 GRANT SELECT ON db_kanggotan2.user_roles TO authenticated;
 GRANT ALL ON db_kanggotan2.user_roles TO service_role;
+
+
+-- ============================================================================
+-- 9. DATA RISMA (PRA, RISMA, Pengurus) — db_kanggotan2.data_risma
+-- ============================================================================
+
+CREATE TABLE IF NOT EXISTS db_kanggotan2.data_risma (
+  id BIGSERIAL PRIMARY KEY,
+  kategori TEXT NOT NULL CHECK (kategori IN ('pra', 'risma', 'pengurus')),
+  nama TEXT NOT NULL,
+  rt TEXT NOT NULL DEFAULT '',
+  role TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_data_risma_kategori_nama
+  ON db_kanggotan2.data_risma (kategori, nama);
+CREATE INDEX IF NOT EXISTS idx_data_risma_kategori_rt
+  ON db_kanggotan2.data_risma (kategori, rt);
+
+DROP TRIGGER IF EXISTS trg_data_risma_updated_at ON db_kanggotan2.data_risma;
+CREATE TRIGGER trg_data_risma_updated_at
+  BEFORE UPDATE ON db_kanggotan2.data_risma
+  FOR EACH ROW EXECUTE FUNCTION db_kanggotan2.set_updated_at();
+
+ALTER TABLE db_kanggotan2.data_risma ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "auth read data_risma" ON db_kanggotan2.data_risma;
+DROP POLICY IF EXISTS "auth insert data_risma" ON db_kanggotan2.data_risma;
+DROP POLICY IF EXISTS "auth update data_risma" ON db_kanggotan2.data_risma;
+DROP POLICY IF EXISTS "auth delete data_risma" ON db_kanggotan2.data_risma;
+
+CREATE POLICY "auth read data_risma" ON db_kanggotan2.data_risma
+  FOR SELECT TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth insert data_risma" ON db_kanggotan2.data_risma
+  FOR INSERT TO authenticated
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth update data_risma" ON db_kanggotan2.data_risma
+  FOR UPDATE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL)
+  WITH CHECK ((select auth.uid()) IS NOT NULL);
+
+CREATE POLICY "auth delete data_risma" ON db_kanggotan2.data_risma
+  FOR DELETE TO authenticated
+  USING ((select auth.uid()) IS NOT NULL);
+
+REVOKE ALL ON db_kanggotan2.data_risma FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON db_kanggotan2.data_risma TO authenticated;
+GRANT USAGE, SELECT ON SEQUENCE db_kanggotan2.data_risma_id_seq TO authenticated;
+GRANT ALL ON db_kanggotan2.data_risma TO service_role;

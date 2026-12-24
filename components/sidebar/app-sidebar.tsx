@@ -10,6 +10,7 @@ import {
   QrCode,
   Settings,
   ShieldCheck,
+  Users,
 } from "lucide-react"
 import { NavMain, type NavMainItem } from "@/components/sidebar/nav-main"
 import { NavUser } from "@/components/sidebar/nav-user"
@@ -50,6 +51,17 @@ const mainMenu: NavMainItem[] = [
     items: [
       { title: "Profil & Visi Misi", url: "/dashboard/organisasi/profil" },
       { title: "Struktur Pengurus", url: "/dashboard/organisasi/pengurus" },
+    ],
+  },
+  {
+    title: "Data RISMA",
+    url: "/dashboard/data-risma/pra",
+    icon: Users,
+    isActive: true,
+    items: [
+      { title: "PRA", url: "/dashboard/data-risma/pra" },
+      { title: "RISMA", url: "/dashboard/data-risma/risma" },
+      { title: "Pengurus", url: "/dashboard/data-risma/pengurus" },
     ],
   },
   {

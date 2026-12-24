@@ -4,6 +4,7 @@ import { DeleteArwahResult, DeleteSenderResult } from '@/types/haul'
 import type {
   KategoriFormValues, KegiatanFormValues, LombaFormValues, PertandinganFormValues, KegiatanWithKategori, Sponsor, SponsorFormValues
 } from '@/types/kegiatan'
+import type { DataRisma, DataRismaFormValues, DataRismaKategori } from '@/types/data-risma'
 import {
   DEFAULT_ORGANISASI_PROFIL,
   type Artikel,
@@ -967,6 +968,81 @@ export async function deleteGaleri(id: number) {
 
   if (error) {
     console.error('Error deleting galeri:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── DATA RISMA (PRA, RISMA, PENGURUS) CRUD ──
+
+export async function getDataRismaByKategoriClient(
+  kategori: DataRismaKategori
+): Promise<DataRisma[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .select('id, kategori, nama, rt, role, created_at, updated_at')
+    .eq('kategori', kategori)
+    .order('nama', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching data_risma:', error)
+    throw error
+  }
+  return (data || []) as DataRisma[]
+}
+
+export async function insertDataRisma(values: DataRismaFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .insert({
+      kategori: values.kategori,
+      nama: values.nama.trim(),
+      rt: values.rt.trim(),
+      role: values.role.trim(),
+    })
+
+  if (error) {
+    console.error('Error inserting data_risma:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function updateDataRisma(id: number, values: DataRismaFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .update({
+      kategori: values.kategori,
+      nama: values.nama.trim(),
+      rt: values.rt.trim(),
+      role: values.role.trim(),
+    })
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error updating data_risma:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function deleteDataRisma(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting data_risma:', error)
     throw error
   }
   return { success: true }
