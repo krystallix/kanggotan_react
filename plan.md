@@ -332,6 +332,8 @@ Setiap fase dapat dieksekusi dan diverifikasi secara independen tanpa memecah fi
 
 ### 7.3 Rancangan Skema Database (`db_kanggotan2`)
 
+Skrip SQL siap pakai tersedia lengkap di **`sql-haul-mandiri.md`** (berisi DDL tabel, composite & partial index, trigger `updated_at`, RPC atomik `promote_haul_order`, helper `expire_overdue_haul_orders`, RLS ketat, dan seed awal).
+
 Tambahkan 3 tabel staging dan 1 RPC atomik di schema `db_kanggotan2`:
 
 1. **`db_kanggotan2.haul_settings`** (konfigurasi per tahun Haul)
