@@ -1,8 +1,12 @@
 import Layout from "@/components/layout/home-layout"
-import { getKategoriAll, getPertandinganByLombaId, getSponsorsByYearKategori } from "@/lib/supabase/queries-server"
+import {
+  getKategoriAll,
+  getLombaById,
+  getPertandinganByLombaId,
+  getSponsorsByYearKategori,
+} from "@/lib/supabase/queries-server"
 import { kategoriYearSegment } from "@/lib/slug"
-import { createClient } from "@/lib/supabase/server"
-import { CalendarDays, Clock, Info, Users } from "lucide-react"
+import { CalendarDays, ChevronLeft, Clock, Info, Users } from "lucide-react"
 import { notFound } from "next/navigation"
 import type { Metadata } from "next"
 import { MatchTabs } from "./match-panel"
@@ -10,24 +14,29 @@ import { ShareButton } from "./share-button"
 import { FadeIn, StaggerChildren, StaggerItem } from "@/components/motion"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import Link from "next/link"
-import { getSiteUrl } from "@/lib/site"
+import { SITE_URL } from "@/lib/site"
 
-export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+export const revalidate = 60
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>
+}): Promise<Metadata> {
   const { id } = await params
-  const url = await getSiteUrl()
-  const supabase = await createClient()
-  const { data: lomba } = await supabase
-    .schema("db_kanggotan2")
-    .from("lomba")
-    .select("nama, kegiatan(title)")
-    .eq("id", Number(id))
-    .single()
+  const lombaId = Number(id)
+  if (!Number.isFinite(lombaId)) {
+    return { title: "Kegiatan & Klasemen" }
+  }
+  const lomba = await getLombaById(lombaId)
   return {
-    title: lomba?.nama ? `${lomba.nama} — ${lomba.kegiatan?.[0]?.title ?? "Kegiatan RISMA"}` : "Kegiatan & Klasemen",
+    title: lomba?.nama
+      ? `${lomba.nama} — ${lomba.kegiatan?.title ?? "Kegiatan RISMA"}`
+      : "Kegiatan & Klasemen",
     description: lomba?.nama
       ? `Klasemen dan jadwal pertandingan ${lomba.nama} — RISMA Kanggotan Lor.`
       : "Klasemen dan jadwal pertandingan RISMA Kanggotan Lor.",
-    alternates: { canonical: `${url}/kegiatan/lomba/${id}` },
+    alternates: { canonical: `${SITE_URL}/kegiatan/lomba/${id}` },
   }
 }
 
@@ -43,7 +52,8 @@ const formatDate = (date: string | null) => {
 }
 
 const formatTime = (time: string | null) => `${time?.slice(0, 5) || "TBA"} WIB`
-const displayTeam = (team: string) => ["TBD", "TBA"].includes(team.toUpperCase()) ? "Menunggu finalis" : team
+const displayTeam = (team: string) =>
+  ["TBD", "TBA"].includes(team.toUpperCase()) ? "Menunggu finalis" : team
 
 type PageProps = {
   params: Promise<{ id: string }>
@@ -51,40 +61,46 @@ type PageProps = {
 
 export default async function LombaDetailPage({ params }: PageProps) {
   const { id } = await params
-  const supabase = await createClient()
   const lombaId = Number(id)
 
   if (!Number.isFinite(lombaId)) notFound()
 
-  const { data: lomba } = await supabase
-    .schema("db_kanggotan2")
-    .from("lomba")
-    .select("*, kegiatan(title, year, kategori_id)")
-    .eq("id", lombaId)
-    .single()
-
-  if (!lomba) notFound()
+  const lomba = await getLombaById(lombaId)
+  if (!lomba || !lomba.kegiatan) notFound()
 
   const [pertandingan, sponsors, kategoriList] = await Promise.all([
     lomba.has_pertandingan ? getPertandinganByLombaId(lombaId) : Promise.resolve([]),
     getSponsorsByYearKategori(lomba.kegiatan.year, lomba.kegiatan.kategori_id),
-    getKategoriAll()
+    getKategoriAll(),
   ])
-  const sponsorKategori = kategoriList.find((k) => k.id === lomba.kegiatan.kategori_id)
-  const sponsorSegment = sponsorKategori ? kategoriYearSegment(sponsorKategori.name, lomba.kegiatan.year) : null
-  const upcomingMatches = pertandingan.filter((p) => p.status !== "selesai").slice(0, 4)
-  const recentMatches = pertandingan.filter((p) => p.status === "selesai").slice(-4).reverse()
-  const teams = Array.from(new Set(pertandingan.flatMap((p) => [p.tim_a, p.tim_b])))
-    .filter((team) => team && !["TBD", "TBA"].includes(team.toUpperCase()))
+  const sponsorKategori = kategoriList.find((k) => k.id === lomba.kegiatan?.kategori_id)
+  const sponsorSegment = sponsorKategori
+    ? kategoriYearSegment(sponsorKategori.name, lomba.kegiatan.year)
+    : null
+
+  const getMatchTime = (p: (typeof pertandingan)[number]) =>
+    p.tanggal ? new Date(p.tanggal + "T" + (p.jam || "00:00:00")).getTime() : 0
+
+  const sortedUpcoming = [...pertandingan]
+    .filter((p) => p.status !== "selesai")
+    .sort((a, b) => getMatchTime(a) - getMatchTime(b))
+
+  const sortedRecent = [...pertandingan]
+    .filter((p) => p.status === "selesai")
+    .sort((a, b) => getMatchTime(b) - getMatchTime(a))
+
+  const upcomingMatches = sortedUpcoming.slice(0, 4)
+  const recentMatches = sortedRecent.slice(0, 4)
+  const teams = Array.from(new Set(pertandingan.flatMap((p) => [p.tim_a, p.tim_b]))).filter(
+    (team) => team && !["TBD", "TBA"].includes(team.toUpperCase())
+  )
+
   const standings = teams.map((team) => {
     const matches = pertandingan.filter(
       (p) => displayTeam(p.tim_a) === team || displayTeam(p.tim_b) === team
     )
 
-    // Form Guide (W/L)
     const history: Array<"W" | "L"> = []
-    
-    // Sort matches by date/time ascending to trace form chronologically
     const sortedTeamMatches = [...matches]
       .filter((m) => m.status === "selesai" && m.skor_a !== null && m.skor_b !== null)
       .sort((a, b) => {
@@ -97,11 +113,7 @@ export default async function LombaDetailPage({ params }: PageProps) {
       const isA = displayTeam(m.tim_a) === team
       const skorOwn = isA ? m.skor_a! : m.skor_b!
       const skorOpp = isA ? m.skor_b! : m.skor_a!
-      if (skorOwn > skorOpp) {
-        history.push("W")
-      } else {
-        history.push("L")
-      }
+      history.push(skorOwn > skorOpp ? "W" : "L")
     })
 
     const { menang, kalah, main, poin, seri, tw, tl } = matches.reduce(
@@ -193,216 +205,294 @@ export default async function LombaDetailPage({ params }: PageProps) {
     return 0
   }
 
-
   return (
     <Layout>
-      <div id="lomba-content" className="py-10 bg-background sm:px-4 rounded-3xl">
+      <div id="lomba-content" className="py-10 sm:py-14">
+        {/* Back Breadcrumb */}
+        <FadeIn className="mb-6">
+          <Link
+            href={`/kegiatan?year=${lomba.kegiatan.year}`}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+          >
+            <ChevronLeft className="size-3.5" />
+            Kembali ke Kegiatan {lomba.kegiatan.year}
+          </Link>
+        </FadeIn>
+
         {/* Header */}
-        <FadeIn className="mb-8 pb-6 flex flex-wrap items-end justify-between gap-4 px-4 sm:px-0">
-          <div>
-            <p className="mb-2 text-xs font-medium tracking-widest uppercase text-primary/70">
-              {lomba.kegiatan?.title}
-            </p>
-            <h1 className="text-3xl font-bold tracking-tight md:text-4xl">{lomba.nama}</h1>
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
-              {lomba.tanggal && (
-                <span className="inline-flex items-center gap-1.5">
-                  <CalendarDays className="size-4 text-primary" />
-                  {formatDate(lomba.tanggal)}
-                </span>
-              )}
-              {lomba.jam && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="size-4 text-primary" />
-                  {formatTime(lomba.jam)}
-                </span>
-              )}
-              {lomba.pic_nama && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Users className="size-4 text-primary" />
-                  {lomba.pic_nama}
-                </span>
-              )}
+        <FadeIn className="mb-8 rounded-3xl border border-border bg-card p-6 shadow-sm shadow-primary/[0.03] sm:p-8">
+          <div className="flex flex-wrap items-end justify-between gap-5">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">
+                {lomba.kegiatan.title}
+              </p>
+              <h1 className="text-3xl font-extrabold tracking-tight text-foreground md:text-4xl">
+                {lomba.nama}
+              </h1>
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                {lomba.tanggal && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="size-4 text-primary" />
+                    {formatDate(lomba.tanggal)}
+                  </span>
+                )}
+                {lomba.jam && (
+                  <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                    <Clock className="size-4 text-primary" />
+                    {formatTime(lomba.jam)}
+                  </span>
+                )}
+                {lomba.pic_nama && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Users className="size-4 text-primary" />
+                    {lomba.pic_nama}
+                  </span>
+                )}
+              </div>
             </div>
+            {lomba.has_pertandingan && (
+              <div className="no-share-capture">
+                <ShareButton
+                  title={lomba.nama}
+                  standings={standings}
+                  matches={pertandingan}
+                  sponsors={sponsors}
+                />
+              </div>
+            )}
           </div>
-          {lomba.has_pertandingan && (
-            <div className="no-share-capture">
-              <ShareButton title={lomba.nama} standings={standings} matches={pertandingan} sponsors={sponsors} />
-            </div>
-          )}
         </FadeIn>
 
         {lomba.has_pertandingan && (
-          <section className="grid gap-6 lg:grid-cols-[3fr_2fr] px-0 sm:px-0">
-          <FadeIn delay={0.1}>
-            <div className="rounded-none sm:rounded-2xl border-y sm:border border-border bg-card overflow-hidden">
-              <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
-                <h2 className="font-bold text-base">Klasemen</h2>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button type="button" className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary">
-                      <Info className="size-3.5" />
-                      Tie breaker
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-80 rounded-2xl p-4" align="end" sideOffset={10}>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Syarat tie breaker</p>
-                    <div className="mt-3 divide-y divide-border text-sm leading-relaxed text-foreground">
-                      {[
-                        "Poin tertinggi.",
-                        "Jumlah menang terbanyak.",
-                        "Head-to-head: hasil pertemuan langsung antar tim yang poin dan menangnya sama.",
-                        "Jika head-to-head imbang karena 2 kali bertemu dan saling mengalahkan, pakai selisih set pada pertemuan langsung.",
-                        "Jika masih sama atau belum saling bertemu, pakai selisih set total: TW dikurangi TL.",
-                        "Jika masih sama, pakai total set menang terbanyak.",
-                        "Jika masih sama, pakai total set kalah paling sedikit.",
-                      ].map((item, index) => (
-                        <div key={item} className="flex gap-3 py-2 first:pt-0 last:pb-0">
-                          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-black text-primary">
-                            {index + 1}
-                          </span>
-                          <p>{item}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </div>
-              <div className="sm:hidden">
-                <table className="w-full table-fixed text-[11px]">
-                  <thead className="bg-muted/40 text-[9px] uppercase tracking-wider text-muted-foreground">
-                    <tr>
-                      <th className="w-7 px-1.5 py-2 text-left">#</th>
-                      <th className="px-1.5 py-2 text-left">Tim</th>
-                      <th className="w-7 px-1 py-2 text-center">M</th>
-                      <th className="w-7 px-1 py-2 text-center">W</th>
-                      <th className="w-7 px-1 py-2 text-center">L</th>
-                      <th className="w-10 px-1 py-2 text-center">TW</th>
-                      <th className="w-10 px-1 py-2 text-center">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {standings.length > 0 ? standings.map((row, index) => (
-                      <tr key={row.team}>
-                        <td className="px-1.5 py-2 font-black text-primary">{index + 1}</td>
-                        <td className="min-w-0 px-1.5 py-2">
-                          <span className="block truncate font-semibold text-foreground">{row.team}</span>
-                        </td>
-                        <td className="px-1 py-2 text-center tabular-nums text-muted-foreground">{row.main}</td>
-                        <td className="px-1 py-2 text-center tabular-nums text-emerald-600">{row.menang}</td>
-                        <td className="px-1 py-2 text-center tabular-nums text-red-500">{row.kalah}</td>
-                        <td className="px-1 py-2 text-center tabular-nums font-medium">{row.tw}/{row.tl}</td>
-                        <td className="px-1 py-2 text-center font-black tabular-nums text-foreground">{row.poin}</td>
-                      </tr>
-                    )) : (
-                      <tr>
-                        <td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">Belum ada tim untuk klasemen.</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-              <div className="hidden overflow-x-auto sm:block">
-                <table className="w-full text-sm">
-                  <thead className="bg-muted/40 text-[10px] uppercase tracking-widest text-muted-foreground">
-                    <tr>
-                      <th className="w-12 px-4 py-3 text-left">#</th>
-                      <th className="min-w-44 px-4 py-3 text-left">Tim</th>
-                      <th className="px-4 py-3 text-center">M</th>
-                      <th className="px-4 py-3 text-center">W</th>
-                      <th className="px-4 py-3 text-center">L</th>
-                      <th className="px-4 py-3 text-center">TW/TL</th>
-                      <th className="px-4 py-3 text-center">Form</th>
-                      <th className="px-4 py-3 text-center">Poin</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {standings.length > 0 ? standings.map((row, index) => {
-                      const isTop4 = index < 4;
-                      const medal = index === 0 ? "text-amber-500" : index === 1 ? "text-zinc-400" : index === 2 ? "text-amber-700" : null
-                      return (
-                        <tr
-                          key={row.team}
-                          className={`hover:bg-muted/30 transition-colors duration-150 ${isTop4 ? "bg-emerald-500/[0.015]" : ""}`}
-                        >
-                          <td className="px-4 py-3.5 font-medium text-muted-foreground">
-                            <span className={`flex size-5 items-center justify-center rounded text-[10px] font-black ${
-                              medal
-                                ? `${medal} bg-current/10`
-                                : isTop4
-                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                                  : "bg-muted text-muted-foreground"
-                            }`}>
+          <section className="grid gap-6 lg:grid-cols-[3fr_2fr] lg:gap-8">
+            <FadeIn delay={0.08}>
+              <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm shadow-primary/[0.03]">
+                <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+                  <h2 className="text-base font-bold text-foreground">Klasemen</h2>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                      >
+                        <Info className="size-3.5" />
+                        Tie breaker
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-80 rounded-2xl p-4" align="end" sideOffset={10}>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+                        Syarat tie breaker
+                      </p>
+                      <div className="mt-3 divide-y divide-border text-sm leading-relaxed text-foreground">
+                        {[
+                          "Poin tertinggi.",
+                          "Jumlah menang terbanyak.",
+                          "Head-to-head: hasil pertemuan langsung antar tim yang poin dan menangnya sama.",
+                          "Jika head-to-head imbang karena 2 kali bertemu dan saling mengalahkan, pakai selisih set pada pertemuan langsung.",
+                          "Jika masih sama atau belum saling bertemu, pakai selisih set total: TW dikurangi TL.",
+                          "Jika masih sama, pakai total set menang terbanyak.",
+                          "Jika masih sama, pakai total set kalah paling sedikit.",
+                        ].map((item, index) => (
+                          <div key={item} className="flex gap-3 py-2 first:pt-0 last:pb-0">
+                            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary/10 font-mono text-xs font-black text-primary">
                               {index + 1}
                             </span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <span className="font-semibold text-foreground">{row.team}</span>
-                          </td>
-                          <td className="px-4 py-3.5 text-center tabular-nums font-medium text-muted-foreground">{row.main}</td>
-                          <td className="px-4 py-3.5 text-center tabular-nums text-muted-foreground">{row.menang}</td>
-                          <td className="px-4 py-3.5 text-center tabular-nums text-muted-foreground">{row.kalah}</td>
-                          <td className="px-4 py-3.5 text-center tabular-nums font-medium">
-                            <span className="text-emerald-600 dark:text-emerald-400">{row.tw}</span>
-                            <span className="text-muted-foreground mx-0.5">/</span>
-                            <span className="text-red-500">{row.tl}</span>
-                          </td>
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center justify-center gap-1">
-                              {row.history.length > 0 ? (
-                                row.history.map((h, i) => (
-                                  <span
-                                    key={i}
-                                    className={`flex size-4.5 items-center justify-center rounded-full text-[9px] font-black ${
-                                      h === "W"
-                                        ? "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400"
-                                        : "bg-red-500/10 text-red-600 dark:bg-red-500/20 dark:text-red-400"
-                                    }`}
-                                    title={h === "W" ? "Menang" : "Kalah"}
-                                  >
-                                    {h}
-                                  </span>
-                                ))
-                              ) : (
-                                <span className="text-xs text-muted-foreground/40 italic">—</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-4 py-3.5 text-center font-black tabular-nums text-foreground text-base">{row.poin}</td>
-                        </tr>
-                      );
-                    }) : (
-                      <tr>
-                        <td colSpan={8} className="px-4 py-12 text-center text-muted-foreground text-sm">
-                          Belum ada tim untuk klasemen.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </FadeIn>
+                            <p>{item}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
 
-          <StaggerChildren stagger={0.1} delay={0.15} className="grid gap-6 px-4 sm:px-0">
-            <StaggerItem>
-              <MatchTabs
-                recentMatches={recentMatches}
-                allRecentMatches={pertandingan.filter((p) => p.status === "selesai").reverse()}
-                upcomingMatches={upcomingMatches}
-                allUpcomingMatches={pertandingan.filter((p) => p.status !== "selesai")}
-              />
-            </StaggerItem>
-          </StaggerChildren>
-        </section>
+                {/* Mobile table */}
+                <div className="sm:hidden">
+                  <table className="w-full table-fixed text-xs">
+                    <thead className="bg-secondary/60 text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <tr>
+                        <th className="w-7 px-2 py-2.5 text-left">#</th>
+                        <th className="px-2 py-2.5 text-left">Tim</th>
+                        <th className="w-7 px-1 py-2.5 text-center">M</th>
+                        <th className="w-7 px-1 py-2.5 text-center">W</th>
+                        <th className="w-7 px-1 py-2.5 text-center">L</th>
+                        <th className="w-11 px-1 py-2.5 text-center">Set</th>
+                        <th className="w-10 px-1.5 py-2.5 text-center">Pts</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {standings.length > 0 ? (
+                        standings.map((row, index) => (
+                          <tr key={row.team} className={index < 4 ? "bg-primary/[0.02]" : ""}>
+                            <td className="px-2 py-2.5 font-mono font-black text-primary">
+                              {index + 1}
+                            </td>
+                            <td className="min-w-0 px-2 py-2.5">
+                              <span className="block truncate font-semibold text-foreground">
+                                {row.team}
+                              </span>
+                            </td>
+                            <td className="px-1 py-2.5 text-center font-mono tabular-nums text-muted-foreground">
+                              {row.main}
+                            </td>
+                            <td className="px-1 py-2.5 text-center font-mono tabular-nums text-emerald-600">
+                              {row.menang}
+                            </td>
+                            <td className="px-1 py-2.5 text-center font-mono tabular-nums text-red-500">
+                              {row.kalah}
+                            </td>
+                            <td className="px-1 py-2.5 text-center font-mono tabular-nums font-medium">
+                              {row.tw}/{row.tl}
+                            </td>
+                            <td className="px-1.5 py-2.5 text-center font-mono font-black tabular-nums text-foreground">
+                              {row.poin}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr>
+                          <td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                            Belum ada tim untuk klasemen.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden overflow-x-auto sm:block">
+                  <table className="w-full text-sm">
+                    <thead className="bg-secondary/60 text-[10px] uppercase tracking-widest text-muted-foreground">
+                      <tr>
+                        <th className="w-12 px-4 py-3 text-left">#</th>
+                        <th className="min-w-44 px-4 py-3 text-left">Tim</th>
+                        <th className="px-3 py-3 text-center">M</th>
+                        <th className="px-3 py-3 text-center">W</th>
+                        <th className="px-3 py-3 text-center">L</th>
+                        <th className="px-3 py-3 text-center">TW/TL</th>
+                        <th className="px-3 py-3 text-center">Form</th>
+                        <th className="px-4 py-3 text-center">Poin</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {standings.length > 0 ? (
+                        standings.map((row, index) => {
+                          const isTop4 = index < 4
+                          const rankStyle =
+                            index === 0
+                              ? "bg-amber-500/15 text-amber-600"
+                              : index === 1
+                                ? "bg-zinc-400/20 text-zinc-600"
+                                : index === 2
+                                  ? "bg-orange-700/15 text-orange-700"
+                                  : isTop4
+                                    ? "bg-primary/10 text-primary"
+                                    : "bg-muted text-muted-foreground"
+                          return (
+                            <tr
+                              key={row.team}
+                              className={`transition-colors duration-150 hover:bg-secondary/50 ${
+                                isTop4 ? "bg-primary/[0.02]" : ""
+                              }`}
+                            >
+                              <td className="px-4 py-3.5">
+                                <span
+                                  className={`flex size-6 items-center justify-center rounded-lg font-mono text-[11px] font-black ${rankStyle}`}
+                                >
+                                  {index + 1}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span className="font-semibold text-foreground">{row.team}</span>
+                              </td>
+                              <td className="px-3 py-3.5 text-center font-mono tabular-nums font-medium text-muted-foreground">
+                                {row.main}
+                              </td>
+                              <td className="px-3 py-3.5 text-center font-mono tabular-nums text-emerald-600">
+                                {row.menang}
+                              </td>
+                              <td className="px-3 py-3.5 text-center font-mono tabular-nums text-red-500">
+                                {row.kalah}
+                              </td>
+                              <td className="px-3 py-3.5 text-center font-mono tabular-nums font-medium">
+                                <span className="text-emerald-600">{row.tw}</span>
+                                <span className="mx-0.5 text-muted-foreground">/</span>
+                                <span className="text-red-500">{row.tl}</span>
+                              </td>
+                              <td className="px-3 py-3.5">
+                                <div className="flex items-center justify-center gap-1">
+                                  {row.history.length > 0 ? (
+                                    row.history.map((h, i) => (
+                                      <span
+                                        key={i}
+                                        className={`flex size-5 items-center justify-center rounded-full text-[10px] font-black ${
+                                          h === "W"
+                                            ? "bg-emerald-500/15 text-emerald-700"
+                                            : "bg-red-500/15 text-red-600"
+                                        }`}
+                                        title={h === "W" ? "Menang" : "Kalah"}
+                                      >
+                                        {h}
+                                      </span>
+                                    ))
+                                  ) : (
+                                    <span className="text-xs italic text-muted-foreground/50">—</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3.5 text-center font-mono text-base font-black tabular-nums text-foreground">
+                                {row.poin}
+                              </td>
+                            </tr>
+                          )
+                        })
+                      ) : (
+                        <tr>
+                          <td colSpan={8} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                            Belum ada tim untuk klasemen.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </FadeIn>
+
+            <StaggerChildren stagger={0.08} delay={0.12} className="grid gap-6 self-start">
+              <StaggerItem>
+                <MatchTabs
+                  recentMatches={recentMatches}
+                  allRecentMatches={sortedRecent}
+                  upcomingMatches={upcomingMatches}
+                  allUpcomingMatches={sortedUpcoming}
+                />
+              </StaggerItem>
+            </StaggerChildren>
+          </section>
         )}
 
+        {/* Sponsor Marquee (overflow-safe) */}
         {sponsors.length > 0 && (
-          <FadeIn delay={0.2}>
-            <section className="mt-12 border-t border-border pt-10">
-              <div className="mb-6">
-                <h2 className="text-xl font-bold tracking-tight">Sponsor kegiatan</h2>
-                <p className="text-sm text-muted-foreground mt-1">Terima kasih kepada para sponsor yang mendukung kesuksesan kegiatan ini.</p>
+          <FadeIn delay={0.16}>
+            <section className="mt-16 border-t border-border pt-12">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight text-foreground">
+                    Sponsor kegiatan
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Terima kasih kepada para sponsor yang mendukung kesuksesan kegiatan ini.
+                  </p>
+                </div>
+                {sponsorSegment && (
+                  <Link
+                    href={`/sponsors/${sponsorSegment}`}
+                    className="text-xs font-semibold text-primary hover:underline"
+                  >
+                    Lihat semua sponsor
+                  </Link>
+                )}
               </div>
 
               {(() => {
@@ -414,37 +504,56 @@ export default async function LombaDetailPage({ params }: PageProps) {
                     ]
                   : [{ items: sponsors, reverse: false }]
 
-                return rows.map(({ items, reverse }, rowIndex) => (
-                  <div key={rowIndex} className={`relative left-1/2 flex w-screen -translate-x-1/2 overflow-hidden border-y border-border/50 py-7 select-none ${rowIndex !== 0 ? "border-t-0" : ""}`}>
-                    <div className={`${reverse ? "animate-marquee-reverse" : "animate-marquee"} items-center`}>
-                      {[...items, ...items].map((sponsor, idx) => {
-                        const content = sponsor.logo_url ? (
-                          <img
-                            src={sponsor.logo_url}
-                            alt={sponsor.nama}
-                            className="h-10 w-auto object-contain opacity-60 transition-opacity duration-300 hover:opacity-100 active:opacity-100 lg:h-14"
-                          />
-                        ) : (
-                          <span className="text-sm font-bold tracking-tight text-foreground/60 transition-colors duration-300 hover:text-foreground active:text-foreground">{sponsor.nama}</span>
-                        )
+                return (
+                  <div className="marquee-mask overflow-hidden rounded-2xl border border-border/70 bg-card/60">
+                    {rows.map(({ items, reverse }, rowIndex) => (
+                      <div
+                        key={rowIndex}
+                        className={`flex select-none overflow-hidden py-6 ${
+                          rowIndex !== 0 ? "border-t border-border/60" : ""
+                        }`}
+                      >
+                        <div
+                          className={`${
+                            reverse ? "animate-marquee-reverse" : "animate-marquee"
+                          } items-center`}
+                        >
+                          {[...items, ...items].map((sponsor, idx) => {
+                            const content = sponsor.logo_url ? (
+                              <img
+                                src={sponsor.logo_url}
+                                alt={sponsor.nama}
+                                loading="lazy"
+                                className="h-10 w-auto object-contain opacity-70 transition-opacity duration-300 hover:opacity-100 lg:h-12"
+                              />
+                            ) : (
+                              <span className="text-sm font-bold tracking-tight text-foreground/70 transition-colors duration-300 hover:text-primary">
+                                {sponsor.nama}
+                              </span>
+                            )
 
-                        return sponsorSegment ? (
-                          <Link
-                            key={`${sponsor.id}-${rowIndex}-${idx}`}
-                            href={`/sponsor/${sponsorSegment}/${sponsor.id}`}
-                            className="flex shrink-0 items-center justify-center px-8 lg:px-14"
-                          >
-                            {content}
-                          </Link>
-                        ) : (
-                          <div key={`${sponsor.id}-${rowIndex}-${idx}`} className="flex shrink-0 items-center justify-center px-8 lg:px-14">
-                            {content}
-                          </div>
-                        )
-                      })}
-                    </div>
+                            return sponsorSegment ? (
+                              <Link
+                                key={`${sponsor.id}-${rowIndex}-${idx}`}
+                                href={`/sponsor/${sponsorSegment}/${sponsor.id}`}
+                                className="flex shrink-0 items-center justify-center px-8 lg:px-12"
+                              >
+                                {content}
+                              </Link>
+                            ) : (
+                              <div
+                                key={`${sponsor.id}-${rowIndex}-${idx}`}
+                                className="flex shrink-0 items-center justify-center px-8 lg:px-12"
+                              >
+                                {content}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))
+                )
               })()}
             </section>
           </FadeIn>

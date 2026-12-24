@@ -1,302 +1,257 @@
 "use client"
 
-import React, { useState, useRef, useEffect, useCallback, useMemo, useTransition } from 'react';
-import { Input } from '@/components/ui/input';
-import { Card } from '@/components/ui/card';
-import { cn } from '@/lib/utils';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
+import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 
 interface AutoCompleteProps {
-    data: string[];
-    placeholder?: string;
-    className?: string;
-    onValueChange?: (value: string) => void;
-    maxSuggestions?: number;
-    debounceMs?: number;
+  data: string[]
+  value?: string
+  placeholder?: string
+  className?: string
+  onValueChange?: (value: string) => void
+  onEnterNext?: () => void
+  onKeyDownExtra?: (e: React.KeyboardEvent<HTMLInputElement>) => void
+  inputRef?: React.Ref<HTMLInputElement>
+  maxSuggestions?: number
+  debounceMs?: number
+  id?: string
 }
 
-// Type untuk preprocessed data
 interface PreprocessedItem {
-    original: string;
-    lowercase: string;
+  original: string
+  lowercase: string
 }
 
 function AutoComplete({
-    data,
-    placeholder = "Ketik nama...",
-    className,
-    onValueChange,
-    maxSuggestions = 50,
-    debounceMs = 100
+  data,
+  value: controlledValue,
+  placeholder = "Ketik nama...",
+  className,
+  onValueChange,
+  onEnterNext,
+  onKeyDownExtra,
+  inputRef: externalRef,
+  maxSuggestions = 30,
+  debounceMs = 50,
+  id,
 }: AutoCompleteProps) {
-    const [inputValue, setInputValue] = useState('');
-    const [suggestions, setSuggestions] = useState<string[]>([]);
-    const [showPopover, setShowPopover] = useState(false);
-    const [selectedIndex, setSelectedIndex] = useState(-1);
-    const [isPending, startTransition] = useTransition();
+  const isControlled = controlledValue !== undefined
+  const [internalValue, setInternalValue] = useState(controlledValue ?? "")
+  const inputValue = isControlled ? controlledValue : internalValue
 
-    const inputRef = useRef<HTMLInputElement>(null);
-    const workerRef = useRef<Worker | null>(null);
-    const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-    const requestIdRef = useRef(0);
-    const containerRef = useRef<HTMLDivElement>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  const [showPopover, setShowPopover] = useState(false)
+  const [selectedIndex, setSelectedIndex] = useState(-1)
 
-    // Preprocessing: lowercase semua data di awal [web:11]
-    const preprocessedData = useMemo<PreprocessedItem[]>(() => {
-        return data.map(item => ({
-            original: item,
-            lowercase: item.toLowerCase()
-        }));
-    }, [data]);
+  const localInputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
 
-    // Worker code yang menggunakan preprocessed data
-    const workerCode = useMemo(() => `
-        self.onmessage = function(e) {
-            const { preprocessedData, query, maxResults, requestId } = e.data;
-            
-            if (!query || query.length === 0) {
-                self.postMessage({ results: [], query, requestId });
-                return;
-            }
-            
-            const lowerQuery = query.toLowerCase();
-            const results = [];
-            
-            // Filter menggunakan preprocessed lowercase data
-            // Tidak perlu toLowerCase() lagi di sini!
-            for (let i = 0; i < preprocessedData.length && results.length < maxResults; i++) {
-                if (preprocessedData[i].lowercase.includes(lowerQuery)) {
-                    results.push(preprocessedData[i].original);
-                }
-            }
-            
-            self.postMessage({ results, query, requestId });
-        };
-    `, []);
+  useEffect(() => {
+    if (typeof externalRef === "function") {
+      externalRef(localInputRef.current)
+      return () => {
+        externalRef(null)
+      }
+    }
+  }, [externalRef])
 
-    // Initialize Web Worker
-    useEffect(() => {
-        const blob = new Blob([workerCode], { type: 'application/javascript' });
-        const workerUrl = URL.createObjectURL(blob);
+  React.useImperativeHandle(
+    typeof externalRef === "object" ? externalRef : null,
+    () => localInputRef.current as HTMLInputElement
+  )
 
-        try {
-            workerRef.current = new Worker(workerUrl);
+  const preprocessedData = useMemo<PreprocessedItem[]>(
+    () =>
+      data.map((item) => ({
+        original: item,
+        lowercase: item.toLowerCase(),
+      })),
+    [data]
+  )
 
-            workerRef.current.onmessage = (e) => {
-                const { results, requestId } = e.data;
+  const filterSuggestions = useCallback(
+    (query: string) => {
+      const trimmed = query.trim().toLowerCase()
+      if (!trimmed) {
+        setSuggestions([])
+        setShowPopover(false)
+        return
+      }
 
-                if (requestId === requestIdRef.current) {
-                    startTransition(() => {
-                        setSuggestions(results);
-                        setShowPopover(results.length > 0);
-                    });
-                }
-            };
+      const startsWith: string[] = []
+      const includes: string[] = []
 
-            workerRef.current.onerror = (error) => {
-                console.error('Worker error:', error);
-            };
-        } catch (error) {
-            console.error('Failed to create worker:', error);
+      for (let i = 0; i < preprocessedData.length; i++) {
+        const item = preprocessedData[i]
+        if (item.lowercase === trimmed) continue
+        if (item.lowercase.startsWith(trimmed)) {
+          startsWith.push(item.original)
+        } else if (item.lowercase.includes(trimmed)) {
+          includes.push(item.original)
         }
+        if (startsWith.length >= maxSuggestions) break
+      }
 
-        return () => {
-            if (workerRef.current) {
-                workerRef.current.terminate();
-                URL.revokeObjectURL(workerUrl);
-            }
-        };
-    }, [workerCode]);
+      const results = [...startsWith, ...includes].slice(0, maxSuggestions)
+      setSuggestions(results)
+      setShowPopover(results.length > 0)
+    },
+    [preprocessedData, maxSuggestions]
+  )
 
-    const filterSuggestions = useCallback((value: string, requestId: number) => {
-        if (!workerRef.current) {
-            // Fallback: gunakan preprocessed data juga
-            if (value.length === 0) {
-                setSuggestions([]);
-                setShowPopover(false);
-                return;
-            }
+  const handleInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const next = e.target.value
+      if (!isControlled) setInternalValue(next)
+      setSelectedIndex(-1)
+      onValueChange?.(next)
 
-            const lowerValue = value.toLowerCase();
-            const filtered = preprocessedData
-                .filter(item => item.lowercase.includes(lowerValue))
-                .slice(0, maxSuggestions)
-                .map(item => item.original);
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
+      debounceTimerRef.current = setTimeout(() => {
+        filterSuggestions(next)
+      }, debounceMs)
+    },
+    [isControlled, onValueChange, filterSuggestions, debounceMs]
+  )
 
-            startTransition(() => {
-                setSuggestions(filtered);
-                setShowPopover(filtered.length > 0);
-            });
-            return;
+  useEffect(() => {
+    if (!showPopover) return
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setShowPopover(false)
+        setSelectedIndex(-1)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [showPopover])
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current)
+    }
+  }, [])
+
+  const handleSelectSuggestion = useCallback(
+    (suggestion: string, keepFocus = true) => {
+      if (!isControlled) setInternalValue(suggestion)
+      setShowPopover(false)
+      setSuggestions([])
+      setSelectedIndex(-1)
+      onValueChange?.(suggestion)
+      if (keepFocus) localInputRef.current?.focus()
+    },
+    [isControlled, onValueChange]
+  )
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLInputElement>) => {
+      onKeyDownExtra?.(e)
+      if (e.defaultPrevented) return
+
+      if (showPopover && suggestions.length > 0) {
+        if (e.key === "ArrowDown") {
+          e.preventDefault()
+          setSelectedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0))
+          return
         }
-
-        if (value.length === 0) {
-            setSuggestions([]);
-            setShowPopover(false);
-            return;
+        if (e.key === "ArrowUp") {
+          e.preventDefault()
+          setSelectedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1))
+          return
         }
-
-        // Kirim preprocessed data ke worker
-        workerRef.current.postMessage({
-            preprocessedData: preprocessedData,
-            query: value,
-            maxResults: maxSuggestions,
-            requestId
-        });
-    }, [preprocessedData, maxSuggestions]);
-
-    const handleInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value;
-
-        setInputValue(value);
-        setSelectedIndex(-1);
-
-        if (onValueChange) {
-            onValueChange(value);
+        if (e.key === "Escape") {
+          e.preventDefault()
+          setShowPopover(false)
+          setSelectedIndex(-1)
+          return
         }
-
-        if (debounceTimerRef.current) {
-            clearTimeout(debounceTimerRef.current);
+        if (e.key === "Tab" && !e.shiftKey && selectedIndex >= 0) {
+          handleSelectSuggestion(suggestions[selectedIndex], false)
+          return
         }
-
-        requestIdRef.current += 1;
-        const currentRequestId = requestIdRef.current;
-
-        debounceTimerRef.current = setTimeout(() => {
-            filterSuggestions(value, currentRequestId);
-        }, debounceMs);
-    }, [onValueChange, filterSuggestions, debounceMs]);
-
-
-
-    // Tambahkan useEffect ini setelah useEffect worker initialization
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
-                setShowPopover(false);
-                setSuggestions([]);
-                setSelectedIndex(-1);
-            }
+        if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+          e.preventDefault()
+          if (selectedIndex >= 0) {
+            handleSelectSuggestion(suggestions[selectedIndex], true)
+          } else {
+            setShowPopover(false)
+            setSelectedIndex(-1)
+            onEnterNext?.()
+          }
+          return
         }
-
-        // Hanya attach listener jika popover sedang terbuka
-        if (showPopover) {
-            document.addEventListener('mousedown', handleClickOutside);
+      } else if (e.key === "Enter" && !e.metaKey && !e.ctrlKey) {
+        if (onEnterNext) {
+          e.preventDefault()
+          onEnterNext()
         }
+      }
+    },
+    [showPopover, selectedIndex, suggestions, handleSelectSuggestion, onEnterNext, onKeyDownExtra]
+  )
 
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [showPopover]);
-    const handleSelectSuggestion = useCallback((suggestion: string) => {
-        setInputValue(suggestion);
-        setShowPopover(false);
-        setSuggestions([]);
-        setSelectedIndex(-1);
-        inputRef.current?.focus();
+  useEffect(() => {
+    if (selectedIndex < 0 || !listRef.current) return
+    const el = listRef.current.children[selectedIndex] as HTMLElement | undefined
+    el?.scrollIntoView({ block: "nearest" })
+  }, [selectedIndex])
 
-        if (onValueChange) {
-            onValueChange(suggestion);
-        }
-    }, [onValueChange]);
+  return (
+    <div ref={containerRef} className="relative">
+      <Input
+        id={id}
+        ref={localInputRef}
+        type="text"
+        value={inputValue}
+        onChange={handleInputChange}
+        onKeyDown={handleKeyDown}
+        onBlur={() => {
+          setTimeout(() => {
+            setShowPopover(false)
+            setSelectedIndex(-1)
+          }, 100)
+        }}
+        placeholder={placeholder}
+        className={cn("h-9 text-sm capitalize", className)}
+        autoComplete="off"
+      />
 
-    const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (!showPopover) return;
-
-        switch (e.key) {
-            case 'Tab':
-                if (suggestions.length > 0) {
-                    const indexToSelect = selectedIndex >= 0 ? selectedIndex : 0;
-                    handleSelectSuggestion(suggestions[indexToSelect]);
-                } else {
-                    setShowPopover(false);
-                    setSuggestions([]);
-                    setSelectedIndex(-1);
-                }
-                break;
-
-            case 'Enter':
-                if (selectedIndex >= 0) {
-                    e.preventDefault();
-                    handleSelectSuggestion(suggestions[selectedIndex]);
-                }
-                break;
-
-            case 'ArrowDown':
-                e.preventDefault();
-                setSelectedIndex(prev =>
-                    prev < suggestions.length - 1 ? prev + 1 : prev
-                );
-                break;
-
-            case 'ArrowUp':
-                e.preventDefault();
-                setSelectedIndex(prev => prev > 0 ? prev - 1 : -1);
-                break;
-
-            case 'Escape':
-                setShowPopover(false);
-                setSuggestions([]);
-                setSelectedIndex(-1);
-                break;
-        }
-    }, [showPopover, selectedIndex, suggestions, handleSelectSuggestion]);
-
-
-    useEffect(() => {
-        return () => {
-            if (debounceTimerRef.current) {
-                clearTimeout(debounceTimerRef.current);
-            }
-        };
-    }, []);
-
-    return (
-        <div ref={containerRef} className="relative">
-            <Input
-                ref={inputRef}
-                type="text"
-                value={inputValue}
-                onChange={handleInputChange}
-                onKeyDown={handleKeyDown}
-                placeholder={placeholder}
-                className={cn("mb-3 capitalize md:text-sm text-xs", className)}
-                autoComplete="off"
-            />
-
-            {isPending && (
-                <div className="absolute right-3 top-1/2 -translate-y-1/2 z-20 pointer-events-none">
-                    <div className="animate-spin rounded-full h-4 w-4 mb-2 border-2 border-primary border-t-transparent" />
-                </div>
-            )}
-
-            {showPopover && (
-                <Card className="absolute top-full left-0 right-0 mt-1 p-1 z-50 max-h-60 overflow-auto shadow-lg">
-                    <div className="p-1">
-                        {suggestions.map((suggestion, index) => (
-                            <div
-                                key={`${suggestion}-${index}`}
-                                onClick={() => handleSelectSuggestion(suggestion)}
-                                onMouseEnter={() => setSelectedIndex(index)}
-                                className={cn(
-                                    "px-3 py-2 rounded-sm cursor-pointer transition-colors capitalize",
-                                    selectedIndex === index
-                                        ? 'bg-accent text-accent-foreground'
-                                        : 'hover:bg-accent/50'
-                                )}
-                            >
-                                {suggestion}
-                            </div>
-                        ))}
-                        {suggestions.length === maxSuggestions && (
-                            <div className="px-3 py-2 text-sm text-muted-foreground text-center border-t mt-1 pt-2">
-                                Menampilkan {maxSuggestions} hasil pertama
-                            </div>
-                        )}
-                    </div>
-                </Card>
-            )}
+      {showPopover && (
+        <div
+          ref={listRef}
+          role="listbox"
+          className="absolute top-full right-0 left-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-lg border border-border bg-popover p-1 shadow-lg"
+        >
+          {suggestions.map((suggestion, index) => (
+            <button
+              key={`${suggestion}-${index}`}
+              type="button"
+              tabIndex={-1}
+              role="option"
+              aria-selected={selectedIndex === index}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                handleSelectSuggestion(suggestion)
+              }}
+              onMouseEnter={() => setSelectedIndex(index)}
+              className={cn(
+                "flex w-full items-center rounded-md px-2.5 py-1.5 text-left text-xs font-medium capitalize transition-colors",
+                selectedIndex === index
+                  ? "bg-primary/10 text-primary"
+                  : "text-foreground hover:bg-secondary"
+              )}
+            >
+              {suggestion}
+            </button>
+          ))}
         </div>
-    );
+      )}
+    </div>
+  )
 }
 
-export default AutoComplete;
+export default AutoComplete

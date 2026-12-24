@@ -41,14 +41,20 @@ DROP POLICY IF EXISTS "auth insert kegiatan" ON db_kanggotan2.kegiatan;
 DROP POLICY IF EXISTS "auth update kegiatan" ON db_kanggotan2.kegiatan;
 DROP POLICY IF EXISTS "auth delete kegiatan" ON db_kanggotan2.kegiatan;
 
+-- Publik hanya bisa membaca kegiatan yang sudah dipublikasikan; admin authenticated bisa membaca semua (termasuk draft).
 CREATE POLICY "public read kegiatan" ON db_kanggotan2.kegiatan
-  FOR SELECT USING (true);
+  FOR SELECT USING (is_published = true OR auth.role() = 'authenticated');
 CREATE POLICY "auth insert kegiatan" ON db_kanggotan2.kegiatan
   FOR INSERT TO authenticated WITH CHECK (true);
 CREATE POLICY "auth update kegiatan" ON db_kanggotan2.kegiatan
   FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 CREATE POLICY "auth delete kegiatan" ON db_kanggotan2.kegiatan
   FOR DELETE TO authenticated USING (true);
+
+-- CATATAN KEAMANAN:
+-- Pastikan "Allow new users to sign up" dimatikan di Supabase Auth Dashboard,
+-- atau tambahkan pengecekan role: (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin'
+-- pada seluruh policy INSERT/UPDATE/DELETE.
 
 -- ── kegiatan_kategori ──
 ALTER TABLE db_kanggotan2.kegiatan_kategori ENABLE ROW LEVEL SECURITY;

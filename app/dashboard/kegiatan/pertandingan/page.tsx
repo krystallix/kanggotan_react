@@ -15,6 +15,15 @@ import {
 type SortKey = "lomba_nama" | "tim" | "babak" | "tanggal" | "lokasi" | "skor" | "status"
 type SortOrder = "asc" | "desc"
 
+function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
+  if (!active) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
+  return order === "asc" ? (
+    <ArrowUp className="ml-1.5 size-3.5 text-primary" />
+  ) : (
+    <ArrowDown className="ml-1.5 size-3.5 text-primary" />
+  )
+}
+
 export default function PertandinganPage() {
   const [data, setData] = useState<(Pertandingan & { lomba?: { nama: string } })[]>([])
   const [total, setTotal] = useState(0)
@@ -27,7 +36,15 @@ export default function PertandinganPage() {
     setTotal(res.total)
   }
 
-  useEffect(() => { fetchData() }, [])
+  useEffect(() => {
+    let active = true
+    getAllPertandinganPaginatedClient(1, 100).then((res) => {
+      if (!active) return
+      setData(res.data as (Pertandingan & { lomba?: { nama: string } })[])
+      setTotal(res.total)
+    })
+    return () => { active = false }
+  }, [])
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -39,8 +56,8 @@ export default function PertandinganPage() {
   }
 
   const sortedData = [...data].sort((a, b) => {
-    let rawValA: any
-    let rawValB: any
+    let rawValA: unknown
+    let rawValB: unknown
 
     if (sortKey === "lomba_nama") {
       rawValA = a.lomba?.nama
@@ -57,8 +74,8 @@ export default function PertandinganPage() {
     }
 
     if (sortKey === "tanggal") {
-      const timeA = rawValA ? new Date(rawValA).getTime() : 0
-      const timeB = rawValB ? new Date(rawValB).getTime() : 0
+      const timeA = typeof rawValA === "string" ? new Date(rawValA).getTime() : 0
+      const timeB = typeof rawValB === "string" ? new Date(rawValB).getTime() : 0
       return sortOrder === "asc" ? timeA - timeB : timeB - timeA
     }
 
@@ -70,15 +87,6 @@ export default function PertandinganPage() {
     if (valA > valB) return sortOrder === "asc" ? 1 : -1
     return 0
   })
-
-  const SortIcon = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
-    return sortOrder === "asc" ? (
-      <ArrowUp className="ml-1.5 size-3.5 text-primary" />
-    ) : (
-      <ArrowDown className="ml-1.5 size-3.5 text-primary" />
-    )
-  }
 
   const handleDelete = async (id: number) => {
     try {
@@ -92,16 +100,16 @@ export default function PertandinganPage() {
 
   return (
     <DashLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between mb-8">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Pertandingan</h1>
-            <p className="text-sm text-muted-foreground mt-1.5">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Pertandingan</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {total > 0 ? `${total} pertandingan` : "Kelola jadwal pertandingan"}
             </p>
           </div>
-          <Button asChild>
-            <Link href="/dashboard/kegiatan/pertandingan/input"><Plus className="size-4 mr-2" />Tambah Pertandingan</Link>
+          <Button size="sm" asChild>
+            <Link href="/dashboard/kegiatan/pertandingan/input"><Plus className="size-3.5 mr-1.5" />Tambah pertandingan</Link>
           </Button>
         </div>
 
@@ -110,25 +118,25 @@ export default function PertandinganPage() {
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead onClick={() => handleSort("lomba_nama")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Lomba <SortIcon col="lomba_nama" /></span>
+                  <span className="inline-flex items-center">Lomba <SortIcon active={sortKey === "lomba_nama"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("tim")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Tim <SortIcon col="tim" /></span>
+                  <span className="inline-flex items-center">Tim <SortIcon active={sortKey === "tim"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("babak")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Babak <SortIcon col="babak" /></span>
+                  <span className="inline-flex items-center">Babak <SortIcon active={sortKey === "babak"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("tanggal")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Jadwal <SortIcon col="tanggal" /></span>
+                  <span className="inline-flex items-center">Jadwal <SortIcon active={sortKey === "tanggal"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("lokasi")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Lokasi <SortIcon col="lokasi" /></span>
+                  <span className="inline-flex items-center">Lokasi <SortIcon active={sortKey === "lokasi"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("skor")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Skor <SortIcon col="skor" /></span>
+                  <span className="inline-flex items-center">Skor <SortIcon active={sortKey === "skor"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead onClick={() => handleSort("status")} className="font-semibold text-foreground cursor-pointer select-none">
-                  <span className="inline-flex items-center">Status <SortIcon col="status" /></span>
+                  <span className="inline-flex items-center">Status <SortIcon active={sortKey === "status"} order={sortOrder} /></span>
                 </TableHead>
                 <TableHead className="w-24 font-semibold text-foreground">Aksi</TableHead>
               </TableRow>
@@ -184,7 +192,7 @@ export default function PertandinganPage() {
                     </TableCell>
                     <TableCell>
                       {p.skor_a !== null ? (
-                        <span className="font-mono text-sm font-bold tabular-nums">
+                        <span className="text-sm font-bold tabular-nums">
                           {p.skor_a} – {p.skor_b}
                         </span>
                       ) : <span className="italic text-muted-foreground/50">—</span>}

@@ -15,6 +15,15 @@ import {
 type SortKey = "title" | "kategori_name" | "date" | "year" | "is_published"
 type SortOrder = "asc" | "desc"
 
+function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
+  if (!active) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
+  return order === "asc" ? (
+    <ArrowUp className="ml-1.5 size-3.5 text-primary" />
+  ) : (
+    <ArrowDown className="ml-1.5 size-3.5 text-primary" />
+  )
+}
+
 export default function KegiatanDashboardPage() {
   const [data, setData] = useState<(KegiatanWithKategori & { kategori_name: string })[]>([])
   const [total, setTotal] = useState(0)
@@ -35,7 +44,13 @@ export default function KegiatanDashboardPage() {
   }, [])
 
   useEffect(() => {
-    fetchData()
+    let active = true
+    getAllKegiatanPaginatedClient(1, 50, filterYear, filterKategori).then((res) => {
+      if (!active) return
+      setData(res.data as (KegiatanWithKategori & { kategori_name: string })[])
+      setTotal(res.total)
+    })
+    return () => { active = false }
   }, [filterYear, filterKategori])
 
   const handleSort = (key: SortKey) => {
@@ -63,15 +78,6 @@ export default function KegiatanDashboardPage() {
     return 0
   })
 
-  const SortIcon = ({ col }: { col: SortKey }) => {
-    if (sortKey !== col) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
-    return sortOrder === "asc" ? (
-      <ArrowUp className="ml-1.5 size-3.5 text-primary" />
-    ) : (
-      <ArrowDown className="ml-1.5 size-3.5 text-primary" />
-    )
-  }
-
   const handleDelete = async (id: number) => {
     try {
       await deleteKegiatan(id)
@@ -87,18 +93,18 @@ export default function KegiatanDashboardPage() {
 
   return (
     <DashLayout>
-      <div className="space-y-6">
-        <div className="flex items-center justify-between mb-8">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Kegiatan</h1>
-            <p className="text-sm text-muted-foreground mt-1.5">
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Kegiatan</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground">
               {total > 0
                 ? `${total} kegiatan${hasFilter ? " (difilter)" : ""}`
                 : "Belum ada kegiatan"}
             </p>
           </div>
-          <Button asChild>
-            <Link href="/dashboard/kegiatan/input"><Plus className="size-4 mr-2" />Tambah Kegiatan</Link>
+          <Button size="sm" asChild>
+            <Link href="/dashboard/kegiatan/input"><Plus className="size-3.5 mr-1.5" />Tambah kegiatan</Link>
           </Button>
         </div>
 
@@ -168,7 +174,7 @@ export default function KegiatanDashboardPage() {
                       <h3 className="font-semibold text-foreground">{item.title}</h3>
                       <p className="text-xs text-muted-foreground mt-1">{item.kategori_name}</p>
                     </div>
-                    <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${
+                    <span className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
                       item.is_published
                         ? 'bg-green-50 text-green-700 border border-green-200/50'
                         : 'bg-zinc-50 text-zinc-500 border border-zinc-200/50'
@@ -207,19 +213,19 @@ export default function KegiatanDashboardPage() {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead onClick={() => handleSort("title")} className="font-semibold text-foreground cursor-pointer select-none">
-                    <span className="inline-flex items-center">Judul <SortIcon col="title" /></span>
+                    <span className="inline-flex items-center">Judul <SortIcon active={sortKey === "title"} order={sortOrder} /></span>
                   </TableHead>
                   <TableHead onClick={() => handleSort("kategori_name")} className="font-semibold text-foreground cursor-pointer select-none">
-                    <span className="inline-flex items-center">Kategori <SortIcon col="kategori_name" /></span>
+                    <span className="inline-flex items-center">Kategori <SortIcon active={sortKey === "kategori_name"} order={sortOrder} /></span>
                   </TableHead>
                   <TableHead onClick={() => handleSort("date")} className="font-semibold text-foreground cursor-pointer select-none">
-                    <span className="inline-flex items-center">Tanggal <SortIcon col="date" /></span>
+                    <span className="inline-flex items-center">Tanggal <SortIcon active={sortKey === "date"} order={sortOrder} /></span>
                   </TableHead>
                   <TableHead onClick={() => handleSort("year")} className="font-semibold text-foreground cursor-pointer select-none">
-                    <span className="inline-flex items-center">Tahun <SortIcon col="year" /></span>
+                    <span className="inline-flex items-center">Tahun <SortIcon active={sortKey === "year"} order={sortOrder} /></span>
                   </TableHead>
                   <TableHead onClick={() => handleSort("is_published")} className="font-semibold text-foreground cursor-pointer select-none">
-                    <span className="inline-flex items-center">Status <SortIcon col="is_published" /></span>
+                    <span className="inline-flex items-center">Status <SortIcon active={sortKey === "is_published"} order={sortOrder} /></span>
                   </TableHead>
                   <TableHead className="w-24 font-semibold text-foreground">Aksi</TableHead>
                 </TableRow>

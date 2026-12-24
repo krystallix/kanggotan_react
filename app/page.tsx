@@ -1,11 +1,39 @@
-import Layout from "@/components/layout/home-layout";
-import Image from "next/image";
-import Link from "next/link";
-import type { Metadata } from "next";
-import { ArrowRight, CalendarDays, MoveRight, Activity, BookOpen, HeartHandshake, Home, Landmark, Music, Sparkles, Star, Trophy, Users, Utensils, Zap, type LucideIcon } from "lucide-react";
-import { getKategoriAll } from "@/lib/supabase/queries-server";
-import { FadeIn, StaggerChildren, StaggerItem } from "@/components/motion";
-import { getSiteUrl, SITE_NAME, SITE_DESCRIPTION } from "@/lib/site";
+import Image from "next/image"
+import Link from "next/link"
+import type { Metadata } from "next"
+import Layout from "@/components/layout/home-layout"
+import {
+  Activity,
+  ArrowRight,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  Compass,
+  HeartHandshake,
+  Home,
+  Instagram,
+  Landmark,
+  MapPin,
+  Music,
+  Phone,
+  Sparkles,
+  Star,
+  Trophy,
+  Users,
+  Utensils,
+  Zap,
+  type LucideIcon,
+} from "lucide-react"
+import {
+  getKategoriAll,
+  getKegiatanTerbaru,
+  getOrganisasiProfil,
+} from "@/lib/supabase/queries-server"
+import { FadeIn, StaggerChildren, StaggerItem } from "@/components/motion"
+import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from "@/lib/site"
+import { sanitizeUrl } from "@/lib/utils"
+
+export const revalidate = 300
 
 const KATEGORI_ICONS: Record<string, LucideIcon> = {
   Activity,
@@ -20,238 +48,471 @@ const KATEGORI_ICONS: Record<string, LucideIcon> = {
   Users,
   Utensils,
   Zap,
-};
+}
 
-export async function generateMetadata(): Promise<Metadata> {
-  const url = await getSiteUrl()
-  return {
-    title: {
-      absolute: `${SITE_NAME} | Remaja Masjid At-Ta'awun Kanggotan Lor`,
-    },
+export const metadata: Metadata = {
+  title: {
+    absolute: `${SITE_NAME} | Remaja Masjid At-Ta'awun Kanggotan Lor`,
+  },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: `${SITE_URL}/` },
+  openGraph: {
+    title: `${SITE_NAME} | Remaja Masjid At-Ta'awun Kanggotan Lor`,
     description: SITE_DESCRIPTION,
-    alternates: { canonical: `${url}/` },
-    openGraph: {
-      title: `${SITE_NAME} | Remaja Masjid At-Ta'awun Kanggotan Lor`,
-      description: SITE_DESCRIPTION,
-      url: `${url}/`,
-      siteName: SITE_NAME,
-      locale: "id_ID",
-      type: "website",
-      images: [{ url: `${url}/og`, width: 1200, height: 630 }],
-    },
-  }
+    url: `${SITE_URL}/`,
+    siteName: SITE_NAME,
+    locale: "id_ID",
+    type: "website",
+    images: [{ url: `${SITE_URL}/og`, width: 1200, height: 630 }],
+  },
 }
 
 export default async function Page() {
-  const kategoriList = await getKategoriAll()
-  const url = await getSiteUrl()
+  const [kategoriList, agendaTerbaru, profil] = await Promise.all([
+    getKategoriAll(),
+    getKegiatanTerbaru(4),
+    getOrganisasiProfil(),
+  ])
+
+  const waHref = `https://wa.me/${profil.whatsapp_number.replace(/[^\d]/g, "")}`
+  const igHref = sanitizeUrl(profil.instagram_url) ?? "https://instagram.com/rismakanggotanlor"
+
+  const PILAR_AKSES = [
+    {
+      title: "Profil & kepengurusan",
+      description: `Visi, misi, naungan ${profil.naungan}, dan susunan pengurus inti.`,
+      href: "/tentang-kami",
+      icon: Users,
+      cta: "Kenali kami",
+      external: false,
+    },
+    {
+      title: "Agenda & turnamen",
+      description: "Jadwal kegiatan keagamaan, turnamen warga, hasil pertandingan, dan klasemen.",
+      href: "/kegiatan",
+      icon: Trophy,
+      cta: "Lihat agenda",
+      external: false,
+    },
+    {
+      title: "Kolaborasi & informasi",
+      description: "Hubungi sekretariat untuk sinergi acara, dukungan kegiatan, atau informasi warga.",
+      href: waHref,
+      icon: HeartHandshake,
+      cta: "Hubungi pengurus",
+      external: true,
+    },
+  ]
 
   const orgJsonLd = {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: SITE_NAME,
-    alternateName: "Remaja Masjid At-Ta'awun Kanggotan Lor",
-    url: `${url}/`,
-    areaServed: "Kanggotan Lor, Yogyakarta, Indonesia",
+    name: profil.nama_organisasi,
+    alternateName: profil.sub_nama,
+    url: `${SITE_URL}/`,
+    areaServed: profil.wilayah,
   }
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
-      <Layout>
-      <section className="relative py-16 lg:py-20">
-        <div className="absolute inset-x-[-24px] top-0 bottom-10 -z-10 bg-[#F3F3F3]" />
-        <FadeIn y={24}>
-          <div className="relative rounded-[2rem] bg-white p-4 shadow-2xl shadow-black/10 ring-1 ring-black/5">
-            <div className="relative min-h-[560px] overflow-hidden rounded-[1.5rem] bg-[oklch(0.457_0.24_277.023)] px-8 py-10 lg:px-14 lg:py-16">
-              <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_20%,rgba(255,255,255,0.55),transparent_30%),radial-gradient(circle_at_85%_90%,rgba(0,0,0,0.08),transparent_22%)]" />
-              <div className="relative z-10 max-w-2xl">
-                <div className="mb-16 flex items-center gap-2 text-xs font-semibold text-white/70">
-                  <span>RISMA Kanggotan</span>
-                  <span className="size-4 rounded-full bg-black text-[9px] text-white grid place-items-center">+</span>
-                </div>
-                <h1 className="text-6xl sm:text-7xl lg:text-[6rem] font-black leading-[0.9] tracking-tighter text-white mb-8">
-                  Membangun<br />
-                  Generasi<br />
-                  Berakhlak
-                </h1>
-                <p className="max-w-sm text-sm leading-relaxed text-white/70 mb-8">
-                  RISMA Kanggotan Lor aktif dalam kegiatan keagamaan, sosial, dan pemberdayaan pemuda bersama warga.
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
+      />
+      <Layout fullBleed>
+        {/* 1. Hero */}
+        <section className="relative border-b border-border bg-background">
+          <div className="bg-grain pointer-events-none absolute inset-0 opacity-60" />
+          <div className="container relative mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
+            <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
+              {/* Left */}
+              <FadeIn className="lg:col-span-7">
+                <p className="mb-4 text-sm font-semibold text-primary">
+                  {profil.sub_nama} · {profil.wilayah.split(",")[0]}
                 </p>
-                <div className="flex flex-wrap gap-3">
-                  <Link href="/kegiatan" className="inline-flex items-center gap-2 rounded-2xl bg-black px-6 py-3 text-sm font-bold text-white shadow-xl shadow-black/20 transition-all duration-200 hover:-translate-y-0.5">
-                    Lihat kegiatan <MoveRight className="size-4" />
+
+                <h1 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[3.5rem]">
+                  {profil.hero_judul}
+                </h1>
+
+                <p className="mt-6 max-w-[56ch] text-base leading-relaxed text-muted-foreground sm:text-lg">
+                  {profil.hero_deskripsi}
+                </p>
+
+                <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                  <Link
+                    href="/kegiatan"
+                    className="inline-flex items-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/20 transition-all duration-200 hover:bg-primary/90 active:scale-[0.98]"
+                  >
+                    Agenda &amp; kegiatan
+                    <ArrowRight className="size-4" />
                   </Link>
-                  <Link href="/tentang-kami" className="inline-flex items-center gap-2 rounded-2xl bg-white/70 px-6 py-3 text-sm font-bold text-black backdrop-blur transition-all duration-200 hover:-translate-y-0.5">
-                    Tentang kami <ArrowRight className="size-4" />
+                  <Link
+                    href="/tentang-kami"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-6 py-3 text-sm font-semibold text-foreground transition-colors duration-200 hover:border-primary/40 hover:text-primary active:scale-[0.98]"
+                  >
+                    Profil organisasi
                   </Link>
                 </div>
-              </div>
+              </FadeIn>
 
-            </div>
-          </div>
-        </FadeIn>
-      </section>
-
-      <section className="py-14">
-        <FadeIn className="flex items-end justify-between mb-8">
-          <div>
-            <p className="text-xs font-medium tracking-widest uppercase text-black/40 mb-3">Program</p>
-            <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-black">Kegiatan utama</h2>
-          </div>
-          <Link
-            href="/kegiatan"
-            className="hidden md:inline-flex items-center gap-1.5 text-sm font-semibold text-black/40 hover:text-black transition-colors duration-200 shrink-0"
-          >
-            Semua kegiatan <ArrowRight className="size-4" />
-          </Link>
-        </FadeIn>
-
-        <StaggerChildren stagger={0.08} className="grid md:grid-cols-3 gap-5">
-          {kategoriList.map((kat) => {
-            const IconComponent = KATEGORI_ICONS[kat.icon] ?? CalendarDays
-            return (
-              <StaggerItem key={kat.id}>
-                <Link
-                  href={`/kegiatan?kategori=${kat.id}`}
-                  className="group relative flex min-h-44 flex-col justify-between gap-6 overflow-hidden rounded-3xl bg-[#F5F5F5] p-7 transition-all duration-300 hover:-translate-y-1 hover:bg-[#EFEFEF] hover:shadow-lg hover:shadow-black/5"
-                >
-                  <div className="absolute -bottom-10 -right-8 h-28 w-24 rotate-12 rounded-[2rem] bg-[oklch(0.457_0.24_277.023)]" />
-                  <div className="absolute -bottom-8 right-14 h-16 w-12 rotate-12 rounded-t-full bg-black" />
-                  <div className="relative z-10 max-w-[15rem]">
-                    <h3 className="font-semibold mb-2 text-black">{kat.name}</h3>
-                    {kat.description && (
-                      <p className="text-sm text-black/50 leading-relaxed line-clamp-2">{kat.description}</p>
-                    )}
-                  </div>
-                  <div className="relative z-10 flex items-center justify-between gap-4">
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-black">
-                      Selengkapnya <ArrowRight className="size-3 group-hover:translate-x-1 transition-transform duration-200" />
-                    </span>
-                    <div className="inline-flex items-center justify-center size-10 rounded-2xl bg-white/70">
-                      {IconComponent
-                        ? <IconComponent className="size-5 text-black" />
-                        : <CalendarDays className="size-5 text-black" />}
+              {/* Right: Identity Card */}
+              <FadeIn delay={0.1} className="lg:col-span-5">
+                <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                  <div className="flex items-center gap-4 border-b border-border bg-secondary/50 px-6 py-5">
+                    <div className="flex size-14 shrink-0 items-center justify-center rounded-xl border border-border bg-card p-1.5 shadow-xs">
+                      <Image
+                        src="/logo-risma.png"
+                        alt={`Lambang ${profil.nama_organisasi}`}
+                        width={46}
+                        height={46}
+                        className="object-contain"
+                        priority
+                      />
+                    </div>
+                    <div>
+                      <h2 className="text-lg font-bold tracking-tight text-foreground">
+                        {profil.nama_organisasi}
+                      </h2>
+                      <p className="text-sm text-muted-foreground">
+                        {profil.sub_nama}
+                      </p>
                     </div>
                   </div>
-                </Link>
-              </StaggerItem>
-            )
-          })}
-        </StaggerChildren>
 
-        <div className="mt-5 md:hidden">
-          <Link href="/kegiatan" className="inline-flex items-center gap-1.5 text-sm font-semibold text-black">
-            Semua kegiatan <ArrowRight className="size-4" />
-          </Link>
-        </div>
-      </section>
+                  <dl className="divide-y divide-border px-6">
+                    <div className="flex items-start gap-3.5 py-4">
+                      <Building2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Naungan
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-semibold text-foreground">
+                          {profil.naungan}
+                        </dd>
+                      </div>
+                    </div>
 
-      <section className="py-24">
-        <div className="grid lg:grid-cols-2 gap-16 items-start">
-          <FadeIn>
-            <p className="text-xs font-medium tracking-widest uppercase text-black/40 mb-4">Tentang kami</p>
-            <h2 className="text-4xl lg:text-5xl font-bold leading-tight tracking-tight mb-6 text-black">
-              Remaja Masjid<br />At-Ta&apos;awun
-            </h2>
-            <p className="text-black/50 leading-relaxed mb-4 max-w-[55ch]">
-              Didirikan untuk menopang seluruh kegiatan keagamaan di lingkungan Kanggotan Lor, RISMA juga aktif dalam kegiatan sosial dan pemberdayaan pemuda bersama warga.
-            </p>
-            <p className="text-black/50 leading-relaxed mb-8 max-w-[55ch]">
-              Bergerak di bawah bimbingan Takmir Masjid At-Ta&apos;awun, kami percaya bahwa pemuda yang kuat iman dan akhlaknya adalah fondasi masyarakat yang sehat.
-            </p>
-            <Link
-              href="/tentang-kami"
-              className="inline-flex items-center gap-2 font-semibold text-sm text-black hover:gap-3 transition-all duration-200"
-            >
-              Selengkapnya <ArrowRight className="size-4" />
-            </Link>
-          </FadeIn>
+                    <div className="flex items-start gap-3.5 py-4">
+                      <Compass className="mt-0.5 size-4 shrink-0 text-primary" />
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Fokus kegiatan
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-semibold text-foreground">
+                          {profil.fokus_kegiatan}
+                        </dd>
+                      </div>
+                    </div>
 
-          <StaggerChildren stagger={0.07} className="grid grid-cols-2 gap-3">
-            {[
-              { label: "Visi", text: "Generasi muda yang beriman, berilmu, dan berdaya guna bagi masjid dan masyarakat." },
-              { label: "Misi", text: "Pembinaan ibadah, literasi keagamaan, dan kolaborasi sosial bersama warga." },
-              { label: "Naungan", text: "Takmir Masjid At-Ta'awun sebagai wadah pembinaan dan pelaksanaan kegiatan." },
-              { label: "Wilayah", text: "Aktif melayani masyarakat di lingkungan Kanggotan Lor, Yogyakarta." },
-            ].map(({ label, text }) => (
-              <StaggerItem key={label}>
-                <div className="bg-[#F5F5F5] rounded-2xl p-6 hover:bg-[#EFEFEF] transition-colors duration-200 h-full">
-                  <p
-                    className="text-xs font-bold tracking-widest uppercase mb-2"
-                    style={{ color: "#111" }}
-                  >
-                    {label}
-                  </p>
-                  <p className="text-sm text-black/50 leading-relaxed">{text}</p>
+                    <div className="flex items-start gap-3.5 py-4">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                      <div>
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          Wilayah
+                        </dt>
+                        <dd className="mt-0.5 text-sm font-semibold text-foreground">
+                          {profil.wilayah}
+                        </dd>
+                      </div>
+                    </div>
+                  </dl>
+
+                  <div className="flex items-center justify-between border-t border-border bg-secondary/35 px-6 py-3.5 text-xs">
+                    <span className="font-medium text-muted-foreground">
+                      {kategoriList.length} bidang program aktif
+                    </span>
+                    <Link
+                      href="/tentang-kami"
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                    >
+                      Struktur pengurus <ArrowRight className="size-3.5" />
+                    </Link>
+                  </div>
                 </div>
-              </StaggerItem>
-            ))}
-          </StaggerChildren>
-        </div>
-      </section>
-
-      <section className="py-20 border-t border-black/8">
-        <FadeIn>
-          <p className="text-xs font-medium tracking-widest uppercase text-black/40 mb-3">Tulisan</p>
-          <div className="flex items-center justify-between mb-8">
-            <h2 className="text-3xl font-bold tracking-tight text-black">Blog terbaru</h2>
-            <Link href="/blog" className="hidden md:inline-flex items-center gap-1.5 text-sm font-semibold text-black/40 hover:text-black transition-colors duration-200 shrink-0">
-              Semua <ArrowRight className="size-4" />
-            </Link>
+              </FadeIn>
+            </div>
           </div>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <div className="rounded-2xl overflow-hidden border border-black/8 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-black/8 transition-all duration-300 group lg:col-span-3">
-              <div className="relative h-64 lg:h-80 w-full overflow-hidden bg-[#F5F5F5]">
-                <Image
-                  src="https://picsum.photos/seed/risma-refleksi/1200/600"
-                  alt="Refleksi akhir tahun"
-                  fill
-                  sizes="(min-width: 1024px) 1200px, 100vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-              </div>
-              <div className="p-6 lg:p-8 bg-white">
-                <p className="text-xs text-black/40 mb-2">26 Des 2025</p>
-                <h3 className="text-2xl font-semibold leading-snug mb-2 text-black">Refleksi akhir tahun RISMA Kanggotan</h3>
-                <p className="text-sm text-black/50 max-w-3xl">
-                  Perjalanan setahun penuh, dari kegiatan sosial hingga pembinaan remaja masjid yang terus tumbuh.
+        </section>
+
+        {/* 2. Akses Cepat */}
+        <section className="border-b border-border bg-secondary/60">
+          <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+            <StaggerChildren
+              stagger={0.06}
+              className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0"
+            >
+              {PILAR_AKSES.map((item) => {
+                const Icon = item.icon
+                const content = (
+                  <>
+                    <div className="flex items-start gap-4">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary transition-colors duration-200 group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+                        <Icon className="size-5" />
+                      </div>
+                      <div>
+                        <h2 className="text-base font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
+                          {item.title}
+                        </h2>
+                        <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="inline-flex items-center gap-1.5 pl-14 text-xs font-semibold text-primary">
+                      {item.cta}
+                      <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                    </span>
+                  </>
+                )
+
+                const className =
+                  "group flex h-full flex-col justify-between gap-4 py-8 transition-colors md:py-10"
+
+                return (
+                  <StaggerItem
+                    key={item.title}
+                    className="md:px-10 md:first:pl-0 md:last:pr-0"
+                  >
+                    {item.external ? (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={className}
+                      >
+                        {content}
+                      </a>
+                    ) : (
+                      <Link href={item.href} className={className}>
+                        {content}
+                      </Link>
+                    )}
+                  </StaggerItem>
+                )
+              })}
+            </StaggerChildren>
+          </div>
+        </section>
+
+        {/* 3. Bidang Kegiatan */}
+        {kategoriList.length > 0 && (
+          <section className="container mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
+            <FadeIn className="mb-10 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
+              <div>
+                <h2 className="text-3xl font-extrabold tracking-[-0.025em] text-foreground sm:text-4xl">
+                  Bidang kegiatan RISMA
+                </h2>
+                <p className="mt-2 text-sm text-muted-foreground sm:text-base">
+                  Rangkaian program rutin dan tahunan yang dikelola bersama pemuda dan warga.
                 </p>
               </div>
-            </div>
-          </div>
-        </FadeIn>
-      </section>
-
-      <section className="py-16">
-        <FadeIn>
-          <div
-            className="relative overflow-hidden rounded-3xl px-8 py-12 md:px-14"
-            style={{ background: "#111111" }}
-          >
-            <div
-              className="absolute -top-20 -right-20 w-64 h-64 rounded-full opacity-30"
-              style={{ background: "oklch(0.457 0.24 277.023)", filter: "blur(60px)" }}
-            />
-            <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-6">
-              <div>
-                <h2 className="text-2xl font-bold mb-2 text-white">Ada pertanyaan atau ingin kolaborasi?</h2>
-                <p className="text-white/40 text-sm">Hubungi kami — terbuka untuk kegiatan bersama di Kanggotan Lor.</p>
-              </div>
-              <a
-                href="https://wa.me/6281354007400"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-sm text-white hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200"
-                style={{ background: "oklch(0.457 0.24 277.023)" }}
+              <Link
+                href="/kegiatan"
+                className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
               >
-                Hubungi via WhatsApp <ArrowRight className="size-4" />
-              </a>
+                Lihat seluruh kegiatan <ArrowRight className="size-4" />
+              </Link>
+            </FadeIn>
+
+            <StaggerChildren
+              stagger={0.06}
+              className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {kategoriList.map((kat) => {
+                const IconComponent = KATEGORI_ICONS[kat.icon] ?? CalendarDays
+                return (
+                  <StaggerItem key={kat.id}>
+                    <Link
+                      href={`/kegiatan?kategori=${kat.id}`}
+                      className="group relative flex h-full flex-col justify-between gap-6 overflow-hidden rounded-xl border border-border bg-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md hover:shadow-primary/[0.05] sm:p-7"
+                    >
+                      <span className="absolute inset-x-0 top-0 h-0.5 origin-left scale-x-0 bg-primary transition-transform duration-300 group-hover:scale-x-100" />
+                      <div>
+                        <div className="mb-5 inline-flex size-11 items-center justify-center rounded-lg bg-secondary text-primary transition-colors duration-200 group-hover:bg-primary group-hover:text-primary-foreground">
+                          <IconComponent className="size-5" />
+                        </div>
+                        <h3 className="text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
+                          {kat.name}
+                        </h3>
+                        {kat.description && (
+                          <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                            {kat.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground/80 group-hover:text-primary">
+                        <span>Lihat agenda bidang</span>
+                        <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-1" />
+                      </div>
+                    </Link>
+                  </StaggerItem>
+                )
+              })}
+            </StaggerChildren>
+          </section>
+        )}
+
+        {/* 4. Agenda Terbaru */}
+        {agendaTerbaru.length > 0 && (
+          <section className="border-t border-border bg-card">
+            <div className="container mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
+              <FadeIn className="mb-8 flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
+                <div>
+                  <h2 className="text-3xl font-extrabold tracking-[-0.025em] text-foreground sm:text-4xl">
+                    Agenda &amp; kegiatan terbaru
+                  </h2>
+                  <p className="mt-2 text-sm text-muted-foreground sm:text-base">
+                    Jadwal dan dokumentasi kegiatan yang sedang atau baru berlangsung.
+                  </p>
+                </div>
+                <Link
+                  href="/kegiatan"
+                  className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-primary hover:underline"
+                >
+                  Arsip jadwal lengkap <ArrowRight className="size-4" />
+                </Link>
+              </FadeIn>
+
+              <StaggerChildren stagger={0.05} className="divide-y divide-border">
+                {agendaTerbaru.map((item) => {
+                  const dateObj = new Date(item.date + "T00:00:00")
+                  const day = dateObj.toLocaleDateString("id-ID", { day: "2-digit" })
+                  const monthYear = dateObj.toLocaleDateString("id-ID", {
+                    month: "short",
+                    year: "numeric",
+                  })
+
+                  return (
+                    <StaggerItem key={item.id}>
+                      <Link
+                        href={`/kegiatan?year=${item.year}&kategori=${item.kategori_id}`}
+                        className="group grid items-center gap-4 py-6 transition-colors hover:bg-secondary/40 sm:-mx-4 sm:grid-cols-[104px_1fr_auto] sm:rounded-xl sm:px-4"
+                      >
+                        <div className="flex items-baseline gap-2 sm:flex-col sm:gap-1">
+                          <span className="font-mono text-2xl font-bold leading-none tabular-nums text-primary">
+                            {day}
+                          </span>
+                          <span className="text-xs font-medium text-muted-foreground">
+                            {monthYear}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <span className="inline-block rounded bg-secondary px-2 py-0.5 text-xs font-medium text-primary">
+                            {item.kategori_name}
+                          </span>
+                          <h3 className="mt-2 text-lg font-bold tracking-tight text-foreground transition-colors group-hover:text-primary sm:text-xl">
+                            {item.title}
+                          </h3>
+                          {item.description && (
+                            <p className="mt-1.5 line-clamp-2 max-w-[65ch] text-sm leading-relaxed text-muted-foreground">
+                              {item.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <span className="hidden items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors group-hover:text-primary sm:inline-flex">
+                          Detail
+                          <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />
+                        </span>
+                      </Link>
+                    </StaggerItem>
+                  )
+                })}
+              </StaggerChildren>
+            </div>
+          </section>
+        )}
+
+        {/* 5. Tentang Kami & Sekretariat */}
+        <section className="border-t border-border bg-secondary/50">
+          <div className="container mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20 lg:py-24">
+            <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-14">
+              <FadeIn className="lg:col-span-7">
+                <h2 className="text-3xl font-extrabold leading-tight tracking-[-0.025em] text-foreground sm:text-4xl">
+                  {profil.tentang_judul}
+                </h2>
+                <p className="mt-4 max-w-[58ch] leading-relaxed text-muted-foreground">
+                  {profil.tentang_deskripsi}
+                </p>
+
+                <div className="mt-8 grid gap-5 sm:grid-cols-2">
+                  <div className="rounded-xl border border-border bg-card p-6">
+                    <h3 className="text-sm font-bold text-primary">Visi</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {profil.visi}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card p-6">
+                    <h3 className="text-sm font-bold text-primary">Misi</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {profil.misi.join(" ")}
+                    </p>
+                  </div>
+                </div>
+
+                <Link
+                  href="/tentang-kami"
+                  className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+                >
+                  Baca profil lengkap &amp; struktur pengurus
+                  <ArrowRight className="size-4" />
+                </Link>
+              </FadeIn>
+
+              {/* Contact Box */}
+              <FadeIn delay={0.1} className="lg:col-span-5">
+                <div className="rounded-2xl border border-border bg-card p-7 shadow-sm sm:p-8">
+                  <h3 className="text-xl font-bold tracking-tight text-foreground">
+                    Hubungi pengurus RISMA
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    Terbuka untuk informasi kegiatan, sponsorship acara, pendaftaran partisipasi, maupun kolaborasi warga.
+                  </p>
+
+                  <ul className="mt-6 space-y-4 border-y border-border py-5 text-sm text-foreground">
+                    <li className="flex items-start gap-3">
+                      <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
+                      <span>{profil.alamat_lengkap}</span>
+                    </li>
+                    <li className="flex items-center gap-3">
+                      <Phone className="size-4 shrink-0 text-primary" />
+                      <span>{profil.whatsapp_display} (WhatsApp)</span>
+                    </li>
+                    <li className="flex items-center gap-3">
+                      <Instagram className="size-4 shrink-0 text-primary" />
+                      <span>{profil.instagram_handle}</span>
+                    </li>
+                  </ul>
+
+                  <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+                    <a
+                      href={waHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98]"
+                    >
+                      Hubungi WhatsApp
+                      <ArrowRight className="size-4" />
+                    </a>
+                    <a
+                      href={igHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-secondary/60 px-4 py-3 text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary active:scale-[0.98]"
+                    >
+                      <Instagram className="size-4" />
+                      Instagram
+                    </a>
+                  </div>
+                </div>
+              </FadeIn>
             </div>
           </div>
-        </FadeIn>
-      </section>
+        </section>
       </Layout>
     </>
-  );
+  )
 }

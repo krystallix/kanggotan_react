@@ -2,53 +2,55 @@
 
 import { AppSidebar } from "@/components/sidebar/app-sidebar"
 import { Separator } from "@/components/ui/separator"
-import NextTopLoader from 'nextjs-toploader';
-import { SpeedInsights } from "@vercel/speed-insights/next"
 import {
-    SidebarInset,
-    SidebarProvider,
-    SidebarTrigger,
+  SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
 } from "@/components/ui/sidebar"
-import { Toaster } from "@/components/ui/sonner"
 import DashBreadcrumb from "@/components/layout/dash-breadcrumb"
 import { memo, ReactNode } from "react"
 
-const DashContent = memo(({ children }: { children: ReactNode }) => {
+const DashContent = memo(
+  ({ children, fullWidth = false }: { children: ReactNode; fullWidth?: boolean }) => {
     return (
-        <SidebarInset className="relative overflow-hidden bg-white">
-            <SpeedInsights />
-            <NextTopLoader color="oklch(0.457 0.24 277.023)" showSpinner={false} height={2} />
-            <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center gap-2 border-b border-black/8 bg-white/80 backdrop-blur-xl">
-                <div className="flex items-center gap-2 px-4">
-                    <SidebarTrigger className="-ml-1" />
-                    <Separator
-                        orientation="vertical"
-                        className="mr-2 data-[orientation=vertical]:h-6 mt-1"
-                    />
-                    <DashBreadcrumb />
-                </div>
-            </header>
-            <main className="relative z-10 px-3 pb-8 pt-4 sm:px-6">
-                <div className="mx-auto max-w-7xl">
-                    {children}
-                </div>
-            </main>
-        </SidebarInset>
-    );
-});
-
-DashContent.displayName = 'DashContent';
-
-export default function DashLayout({ children }: { children: React.ReactNode }) {
-    return (
-        <>
-            <Toaster position="bottom-right" />
-            <SidebarProvider>
-                <AppSidebar />
-                <DashContent>
-                    {children}
-                </DashContent>
-            </SidebarProvider>
-        </>
+      <SidebarInset className="relative overflow-x-clip bg-background font-sans text-sm">
+        <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 backdrop-blur-xl">
+          <div className="flex items-center gap-2 px-4 sm:px-6">
+            <SidebarTrigger className="-ml-1 size-8" />
+            <Separator
+              orientation="vertical"
+              className="mr-1.5 data-[orientation=vertical]:h-4"
+            />
+            <DashBreadcrumb />
+          </div>
+        </header>
+        <main className="relative z-10 px-4 py-5 sm:px-6 sm:py-6">
+          <div
+            className={`mx-auto w-full transition-[max-width] duration-300 ease-out ${
+              fullWidth ? "max-w-[1920px]" : "max-w-6xl"
+            }`}
+          >
+            {children}
+          </div>
+        </main>
+      </SidebarInset>
     )
+  }
+)
+
+DashContent.displayName = "DashContent"
+
+export default function DashLayout({
+  children,
+  fullWidth = false,
+}: {
+  children: React.ReactNode
+  fullWidth?: boolean
+}) {
+  return (
+    <SidebarProvider>
+      <AppSidebar />
+      <DashContent fullWidth={fullWidth}>{children}</DashContent>
+    </SidebarProvider>
+  )
 }

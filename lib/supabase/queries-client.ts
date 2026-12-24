@@ -4,6 +4,28 @@ import { DeleteArwahResult, DeleteSenderResult } from '@/types/haul'
 import type {
   KategoriFormValues, KegiatanFormValues, LombaFormValues, PertandinganFormValues, KegiatanWithKategori, Sponsor, SponsorFormValues
 } from '@/types/kegiatan'
+import {
+  normalizeDataRismaRoles,
+  type DataRisma,
+  type DataRismaFormValues,
+} from '@/types/data-risma'
+import type {
+  DokumenRisma,
+  DokumenRismaFormValues,
+  DokumenRismaJenis,
+  DokumenTtd,
+} from '@/types/dokumen-risma'
+import {
+  DEFAULT_ORGANISASI_PROFIL,
+  type Artikel,
+  type ArtikelFormValues,
+  type GaleriFormValues,
+  type GaleriItem,
+  type OrganisasiProfil,
+  type OrganisasiProfilFormValues,
+  type Pengurus,
+  type PengurusFormValues,
+} from '@/types/organisasi'
 
 export async function getSendersNameDistinct() {
   const supabase = createClient()
@@ -76,7 +98,6 @@ export async function insertDataHaul(data: {
     throw error;
   }
 
-  return result;
   return result;
 }
 
@@ -644,21 +665,587 @@ export async function deleteSponsorStorageFiles(urls: (string | null)[]) {
   if (error) console.error('Error deleting sponsor files:', error)
 }
 
-export async function uploadSponsorFile(file: File) {
-  const supabase = createClient()
-  const fileExt = file.name.split('.').pop()
-  const fileName = `${Math.random().toString(36).substring(2, 15)}_${Date.now()}.${fileExt}`
-  const filePath = `${fileName}`
+const ALLOWED_SPONSOR_MIME_TYPES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/avif',
+])
+const MAX_SPONSOR_FILE_BYTES = 5 * 1024 * 1024 // 5MB
 
+export async function uploadSponsorFile(file: File) {
+  if (!ALLOWED_SPONSOR_MIME_TYPES.has(file.type)) {
+    throw new Error('Format file tidak didukung. Gunakan JPG, PNG, WebP, atau AVIF.')
+  }
+  if (file.size > MAX_SPONSOR_FILE_BYTES) {
+    throw new Error('Ukuran file maksimal 5MB.')
+  }
+
+  const extMap: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/avif': 'avif',
+  }
+  const fileExt = extMap[file.type] || 'webp'
+  const uniqueId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `${Date.now()}_${Math.random().toString(36).slice(2, 12)}`
+  const filePath = `${uniqueId}.${fileExt}`
+
+  const supabase = createClient()
   const { error: uploadError } = await supabase.storage
     .from('sponsors')
-    .upload(filePath, file)
+    .upload(filePath, file, {
+      contentType: file.type,
+      cacheControl: '31536000',
+      upsert: false,
+    })
 
   if (uploadError) {
-    console.error('Error uploading logo:', uploadError)
+    console.error('Error uploading sponsor file:', uploadError)
     throw uploadError
   }
 
   const { data } = supabase.storage.from('sponsors').getPublicUrl(filePath)
   return data.publicUrl
+}
+
+// ── ORGANISASI PROFIL & PENGURUS CRUD ──
+
+export async function getOrganisasiProfilClient(): Promise<{ data: OrganisasiProfil; isFallback: boolean }> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('organisasi_profil')
+    .select('*')
+    .eq('id', 1)
+    .maybeSingle()
+
+  if (error || !data) {
+    return { data: DEFAULT_ORGANISASI_PROFIL, isFallback: true }
+  }
+
+  return {
+    data: {
+      ...DEFAULT_ORGANISASI_PROFIL,
+      ...data,
+      misi: Array.isArray(data.misi) ? data.misi : DEFAULT_ORGANISASI_PROFIL.misi,
+      peran_bidang: Array.isArray(data.peran_bidang) ? data.peran_bidang : DEFAULT_ORGANISASI_PROFIL.peran_bidang,
+    },
+    isFallback: false,
+  }
+}
+
+export async function upsertOrganisasiProfil(values: OrganisasiProfilFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('organisasi_profil')
+    .upsert({ id: 1, ...values }, { onConflict: 'id' })
+
+  if (error) {
+    console.error('Error saving organisasi profil:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function getAllPengurusClient(): Promise<Pengurus[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('pengurus')
+    .select('*')
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching pengurus:', error)
+    throw error
+  }
+  return (data || []) as Pengurus[]
+}
+
+export async function insertPengurus(values: PengurusFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('pengurus')
+    .insert({
+      nama: values.nama.trim(),
+      jabatan: values.jabatan.trim(),
+      divisi: values.divisi.trim() || 'Pengurus Inti',
+      periode: values.periode.trim() || null,
+      kontak: values.kontak.trim() || null,
+      sort_order: values.sort_order,
+      is_active: values.is_active,
+    })
+
+  if (error) {
+    console.error('Error inserting pengurus:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function updatePengurus(id: number, values: PengurusFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('pengurus')
+    .update({
+      nama: values.nama.trim(),
+      jabatan: values.jabatan.trim(),
+      divisi: values.divisi.trim() || 'Pengurus Inti',
+      periode: values.periode.trim() || null,
+      kontak: values.kontak.trim() || null,
+      sort_order: values.sort_order,
+      is_active: values.is_active,
+    })
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error updating pengurus:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function deletePengurus(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('pengurus')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting pengurus:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── ARTIKEL CRUD ──
+
+export async function getAllArtikelClient(): Promise<Artikel[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('artikel')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching artikel:', error)
+    throw error
+  }
+  return (data || []) as Artikel[]
+}
+
+export async function insertArtikel(values: ArtikelFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('artikel')
+    .insert({
+      slug: values.slug.trim(),
+      judul: values.judul.trim(),
+      ringkasan: values.ringkasan.trim() || null,
+      konten: values.konten.trim(),
+      cover_url: values.cover_url.trim() || null,
+      penulis: values.penulis.trim() || 'Pengurus RISMA',
+      is_published: values.is_published,
+      published_at: values.is_published ? new Date().toISOString() : null,
+    })
+
+  if (error) {
+    console.error('Error inserting artikel:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function updateArtikel(id: number, values: ArtikelFormValues, existingPublishedAt?: string | null) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('artikel')
+    .update({
+      slug: values.slug.trim(),
+      judul: values.judul.trim(),
+      ringkasan: values.ringkasan.trim() || null,
+      konten: values.konten.trim(),
+      cover_url: values.cover_url.trim() || null,
+      penulis: values.penulis.trim() || 'Pengurus RISMA',
+      is_published: values.is_published,
+      published_at: values.is_published ? existingPublishedAt || new Date().toISOString() : null,
+    })
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error updating artikel:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function deleteArtikel(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('artikel')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting artikel:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── GALERI CRUD ──
+
+export async function getAllGaleriClient(): Promise<GaleriItem[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('galeri')
+    .select('*')
+    .order('tanggal', { ascending: false, nullsFirst: false })
+    .order('id', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching galeri:', error)
+    throw error
+  }
+  return (data || []) as GaleriItem[]
+}
+
+export async function insertGaleri(values: GaleriFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('galeri')
+    .insert({
+      judul: values.judul.trim(),
+      deskripsi: values.deskripsi.trim() || null,
+      image_url: values.image_url.trim(),
+      kategori: values.kategori.trim() || null,
+      tanggal: values.tanggal || null,
+      is_published: values.is_published,
+    })
+
+  if (error) {
+    console.error('Error inserting galeri:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function updateGaleri(id: number, values: GaleriFormValues) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('galeri')
+    .update({
+      judul: values.judul.trim(),
+      deskripsi: values.deskripsi.trim() || null,
+      image_url: values.image_url.trim(),
+      kategori: values.kategori.trim() || null,
+      tanggal: values.tanggal || null,
+      is_published: values.is_published,
+    })
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error updating galeri:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function deleteGaleri(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('galeri')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting galeri:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── DATA RISMA (roles TEXT[] + jabatan) CRUD ──
+
+export async function getAllDataRismaClient(): Promise<DataRisma[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .select('id, nama, rt, roles, jabatan, created_at, updated_at')
+    .order('nama', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching data_risma:', error)
+    throw error
+  }
+  return (data || []) as DataRisma[]
+}
+
+export async function insertDataRisma(values: DataRismaFormValues) {
+  const supabase = createClient()
+  const roles = normalizeDataRismaRoles(values.roles)
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .insert({
+      nama: values.nama.trim(),
+      rt: values.rt.trim(),
+      roles,
+      jabatan: values.jabatan.trim(),
+    })
+
+  if (error) {
+    console.error('Error inserting data_risma:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function updateDataRisma(id: number, values: DataRismaFormValues) {
+  const supabase = createClient()
+  const roles = normalizeDataRismaRoles(values.roles)
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .update({
+      nama: values.nama.trim(),
+      rt: values.rt.trim(),
+      roles,
+      jabatan: values.jabatan.trim(),
+    })
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error updating data_risma:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function deleteDataRisma(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('data_risma')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting data_risma:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── DOKUMEN RISMA (UNDANGAN, SURAT IZIN, PAWARTOS) CRUD — RAW DATA ONLY ──
+
+export async function getDokumenRismaByJenisClient(
+  jenis: DokumenRismaJenis
+): Promise<DokumenRisma[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_risma')
+    .select('id, jenis, nomor_surat, judul, tanggal_surat, payload, verify_token, signed_at, created_by, created_at, updated_at')
+    .eq('jenis', jenis)
+    .order('tanggal_surat', { ascending: false })
+    .order('id', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching dokumen_risma:', error)
+    throw error
+  }
+  return (data || []) as DokumenRisma[]
+}
+
+export async function insertDokumenRisma(values: DokumenRismaFormValues) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_risma')
+    .insert({
+      jenis: values.jenis,
+      nomor_surat: values.nomor_surat.trim(),
+      judul: values.judul.trim(),
+      tanggal_surat: values.tanggal_surat,
+      payload: values.payload,
+      verify_token: values.verify_token || null,
+      signed_at: values.signed_at || new Date().toISOString(),
+      created_by: (values.created_by || '').trim(),
+    })
+    .select('id, jenis, nomor_surat, judul, tanggal_surat, payload, verify_token, signed_at, created_by, created_at, updated_at')
+    .single()
+
+  if (error) {
+    console.error('Error inserting dokumen_risma:', error)
+    throw error
+  }
+  return data as DokumenRisma
+}
+
+export async function updateDokumenRisma(
+  id: number,
+  values: DokumenRismaFormValues
+) {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_risma')
+    .update({
+      nomor_surat: values.nomor_surat.trim(),
+      judul: values.judul.trim(),
+      tanggal_surat: values.tanggal_surat,
+      payload: values.payload,
+      ...(values.verify_token ? { verify_token: values.verify_token } : {}),
+      ...(values.signed_at ? { signed_at: values.signed_at } : {}),
+    })
+    .eq('id', id)
+    .select('id, jenis, nomor_surat, judul, tanggal_surat, payload, verify_token, signed_at, created_by, created_at, updated_at')
+    .single()
+
+  if (error) {
+    console.error('Error updating dokumen_risma:', error)
+    throw error
+  }
+  return data as DokumenRisma
+}
+
+export async function deleteDokumenRisma(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_risma')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting dokumen_risma:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── DOKUMEN TTD (TANDA TANGAN GLOBAL) CRUD & UPLOAD ──
+
+export async function getDokumenTtdListClient(): Promise<DokumenTtd[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_ttd')
+    .select('id, nama, jabatan, image_url, is_default, created_at, updated_at')
+    .order('is_default', { ascending: false })
+    .order('nama', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching dokumen_ttd:', error)
+    throw error
+  }
+  return (data || []) as DokumenTtd[]
+}
+
+export async function uploadDokumenTtdImage(file: File): Promise<string> {
+  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/avif']
+  if (!allowed.includes(file.type)) {
+    throw new Error('Format file harus PNG, JPG, WebP, atau AVIF')
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    throw new Error('Ukuran file tanda tangan maksimal 2 MB')
+  }
+  const supabase = createClient()
+  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
+  const fileName = `ttd/${crypto.randomUUID()}.${ext}`
+  const { error } = await supabase.storage
+    .from('sponsors')
+    .upload(fileName, file, { contentType: file.type, upsert: true })
+  if (error) {
+    console.error('Error uploading ttd image:', error)
+    throw error
+  }
+  const { data } = supabase.storage.from('sponsors').getPublicUrl(fileName)
+  return data.publicUrl
+}
+
+export async function insertDokumenTtd(values: {
+  nama: string
+  jabatan: string
+  image_url: string
+  is_default: boolean
+}): Promise<DokumenTtd> {
+  const supabase = createClient()
+  if (values.is_default) {
+    await supabase
+      .schema('db_kanggotan2')
+      .from('dokumen_ttd')
+      .update({ is_default: false })
+      .eq('is_default', true)
+  }
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_ttd')
+    .insert({
+      nama: values.nama.trim(),
+      jabatan: values.jabatan.trim() || 'Sekretaris',
+      image_url: values.image_url,
+      is_default: values.is_default,
+    })
+    .select('id, nama, jabatan, image_url, is_default, created_at, updated_at')
+    .single()
+  if (error) {
+    console.error('Error inserting dokumen_ttd:', error)
+    throw error
+  }
+  return data as DokumenTtd
+}
+
+export async function setDefaultDokumenTtd(id: number) {
+  const supabase = createClient()
+  await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_ttd')
+    .update({ is_default: false })
+    .eq('is_default', true)
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_ttd')
+    .update({ is_default: true })
+    .eq('id', id)
+  if (error) {
+    console.error('Error setting default dokumen_ttd:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function deleteDokumenTtd(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('dokumen_ttd')
+    .delete()
+    .eq('id', id)
+  if (error) {
+    console.error('Error deleting dokumen_ttd:', error)
+    throw error
+  }
+  return { success: true }
 }

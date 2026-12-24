@@ -2,12 +2,12 @@ import { ImageResponse } from "next/og"
 import { SITE_NAME } from "@/lib/site"
 
 export const runtime = "nodejs"
-export const dynamic = "force-dynamic"
+export const revalidate = 86400
 
-const INDIGO = "#4538c8"
-const INDIGO_DARK = "#1e1b4b"
+const EMERALD = "#156f53"
+const EMERALD_DARK = "#0a2e23"
 const TEXT = "#ffffff"
-const MUTED = "rgba(255,255,255,0.72)"
+const MUTED = "rgba(255,255,255,0.78)"
 
 export async function GET() {
   return new ImageResponse(
@@ -19,7 +19,7 @@ export async function GET() {
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "center",
-        background: `linear-gradient(135deg, ${INDIGO} 0%, ${INDIGO_DARK} 100%)`,
+        background: `linear-gradient(135deg, ${EMERALD} 0%, ${EMERALD_DARK} 100%)`,
         padding: 72,
       }}
     >
@@ -29,7 +29,7 @@ export async function GET() {
           height: 120,
           borderRadius: 32,
           background: "#ffffff",
-          color: INDIGO,
+          color: EMERALD,
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -53,7 +53,7 @@ export async function GET() {
           fontWeight: 800,
           letterSpacing: 3,
           textTransform: "uppercase",
-          color: "rgba(255,255,255,0.55)",
+          color: "rgba(255,255,255,0.62)",
         }}
       >
         rismakanggotan
