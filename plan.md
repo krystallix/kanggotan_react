@@ -494,3 +494,43 @@ RISEWISE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxx
   - Form mobile-first dengan auto-save draft, *"Salin Data Tahun Lalu"*, embedded QRIS, kartu booking tunai, dan e-kuitansi PNG.
 - [ ] **Tahap 4 — Dashboard Panitia (`/dashboard/haul/pesanan`) & Uji Beban**
   - Rekap 3 jalur (QRIS, Booking Tunai, Manual), konfirmasi tunai 1-klik, saklar buka/tutup pendaftaran, dan uji simulasi concurrent sebelum bulan Sya'ban.
+
+
+---
+
+## 8. Modul Data RISMA (PRA, RISMA, Pengurus)
+
+**Status:** Selesai diimplementasikan & terverifikasi build (`8f8e5ce`).  
+**Tujuan:** Menyediakan pendataan terpusat untuk anggota **PRA**, **RISMA**, dan **Pengurus** di Dashboard dengan kolom **Nama**, **RT**, dan **Role**, terpisah dari tabel publik `pengurus` (halaman Tentang Kami) dan terlindungi RLS khusus internal pengurus.
+
+### 8.1 Struktur Menu & Rute
+- **Sidebar (`components/sidebar/app-sidebar.tsx`):** Menu **Data RISMA** dengan 3 sub-menu:
+  - **PRA** → `/dashboard/data-risma/pra` (`app/dashboard/data-risma/pra/page.tsx`)
+  - **RISMA** → `/dashboard/data-risma/risma` (`app/dashboard/data-risma/risma/page.tsx`)
+  - **Pengurus** → `/dashboard/data-risma/pengurus` (`app/dashboard/data-risma/pengurus/page.tsx`)
+- **Komponen Reusable:** `components/dashboard/data-risma-manager.tsx`
+  - Tabel kolom **No, Nama, RT, Role, Aksi**.
+  - Pencarian cepat berdasarkan Nama / RT / Role + filter dropdown **RT** dinamis.
+  - Dialog Tambah & Edit (mendukung pindah kategori antar `PRA` / `RISMA` / `Pengurus`).
+  - Dialog konfirmasi hapus + tombol **Export Excel (`.xlsx`)** via `write-excel-file/browser`.
+- **Breadcrumb & Ringkasan:** Terhubung di `components/layout/dash-breadcrumb.tsx` dan `app/dashboard/page.tsx`.
+
+### 8.2 Skema SQL & RLS (`db_kanggotan2.data_risma`)
+- Skrip SQL standalone siap pakai tersedia di **`sql-data-risma.sql`** dan sudah digabung ke **`supabase-full-migration.sql`** (Bagian 9).
+- **Struktur Kolom:**
+  - `id BIGSERIAL PRIMARY KEY`
+  - `kategori TEXT NOT NULL CHECK (kategori IN ('pra', 'risma', 'pengurus'))`
+  - `nama TEXT NOT NULL`
+  - `rt TEXT NOT NULL DEFAULT ''`
+  - `role TEXT NOT NULL DEFAULT ''`
+  - `created_at TIMESTAMPTZ NOT NULL DEFAULT now()`
+  - `updated_at TIMESTAMPTZ NOT NULL DEFAULT now()`
+- **Index & Trigger:** Composite index `(kategori, nama)` dan `(kategori, rt)` + trigger `trg_data_risma_updated_at`.
+- **Keamanan (RLS):** Akses `anon` dicabut total (`REVOKE ALL`); `SELECT / INSERT / UPDATE / DELETE` hanya diizinkan untuk user `authenticated` (`(select auth.uid()) IS NOT NULL`) dan `service_role`.
+
+### 8.3 Checklist
+- [x] File SQL migrasi `sql-data-risma.sql` & update `supabase-full-migration.sql`
+- [x] Types (`types/data-risma.ts`) & CRUD Supabase (`lib/supabase/queries-client.ts`)
+- [x] UI CRUD reusable (`components/dashboard/data-risma-manager.tsx`) + 3 halaman sub-menu (`pra`, `risma`, `pengurus`)
+- [x] Menu sidebar, breadcrumb, dan card ringkasan dashboard
+- [ ] Eksekusi `sql-data-risma.sql` di Supabase SQL Editor (langkah manual di dashboard Supabase)
