@@ -15,11 +15,11 @@ const DashContent = memo(
     return (
       <SidebarInset className="relative overflow-x-clip bg-background font-sans text-sm">
         <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 backdrop-blur-xl">
-          <div className="flex items-center gap-2 px-4 sm:px-6">
+          <div className="flex items-center gap-2.5 px-4 sm:px-6">
             <SidebarTrigger className="-ml-1 size-8" />
             <Separator
               orientation="vertical"
-              className="mr-1.5 data-[orientation=vertical]:h-4"
+              className="data-[orientation=vertical]:h-4 data-[orientation=vertical]:self-center"
             />
             <DashBreadcrumb />
           </div>

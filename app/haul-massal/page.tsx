@@ -164,7 +164,7 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
           </div>
         </div>
 
-        <div className="mb-4 max-w-xl">
+        <div className="mx-auto mb-4 max-w-xl">
           <CloseableAlert />
         </div>
 
