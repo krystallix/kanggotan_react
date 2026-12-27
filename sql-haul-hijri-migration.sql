@@ -31,7 +31,7 @@ ALTER TABLE db_kanggotan2.senders
   CHECK (hijri_year BETWEEN 1400 AND 1600);
 
 CREATE INDEX IF NOT EXISTS idx_senders_hijri_year_created
-  ON db_kanggotan2.senders (hijri_year, created_at DESC, id DESC);
+  ON db_kanggotan2.senders (hijri_year, created_at ASC, id ASC);
 
 -- Trigger pengaman: isi otomatis hijri_year jika ada insert lama yang belum mengirim hijri_year
 CREATE OR REPLACE FUNCTION db_kanggotan2.ensure_sender_hijri_year()
@@ -234,7 +234,7 @@ BEGIN
   paged AS (
     SELECT *
     FROM filtered_senders
-    ORDER BY created_at DESC, id DESC
+    ORDER BY created_at ASC, id ASC
     LIMIT page_limit
     OFFSET page_offset
   )
@@ -263,7 +263,7 @@ BEGIN
               '[]'::jsonb
             )
           )
-          ORDER BY p.created_at DESC, p.id DESC
+          ORDER BY p.created_at ASC, p.id ASC
         )
         FROM paged p
       ),
