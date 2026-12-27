@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from "next/server"
-import { checkRateLimit, getAdminSupabase, getClientIp } from "@/lib/haul/server"
+import {
+  checkRateLimit,
+  getActiveHaulHijriYear,
+  getAdminSupabase,
+  getClientIp,
+} from "@/lib/haul/server"
+import { normalizeToHijriYear } from "@/types/haul-order"
 
 export const dynamic = "force-dynamic"
 
 /**
- * Peringatan lembut duplikat nama arwah di tahun berjalan.
+ * Peringatan lembut duplikat nama arwah pada periode Hijriah berjalan.
  * Tetap memperbolehkan pendaftaran (dalam tradisi haul, 1 almarhum boleh
  * didoakan oleh lebih dari 1 anggota keluarga).
  */
@@ -16,8 +22,16 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const body = (await request.json()) as { names?: string[]; year?: number }
-    const year = Number.isInteger(body.year) ? Number(body.year) : new Date().getFullYear()
+    const body = (await request.json()) as {
+      names?: string[]
+      hijriYear?: number
+      year?: number
+    }
+    const rawYear = body.hijriYear ?? body.year
+    const hijriYear =
+      rawYear != null
+        ? normalizeToHijriYear(rawYear)
+        : await getActiveHaulHijriYear()
     const rawNames = Array.isArray(body.names)
       ? body.names
           .map((n) => String(n || "").trim())
@@ -33,9 +47,8 @@ export async function POST(request: NextRequest) {
     const { data, error } = await admin
       .schema("db_kanggotan2")
       .from("arwahs")
-      .select("arwah_name, arwah_address, sender:senders(name)")
-      .gte("created_at", `${year}-01-01`)
-      .lt("created_at", `${year + 1}-01-01`)
+      .select("arwah_name, arwah_address, sender:senders!inner(name, hijri_year)")
+      .eq("senders.hijri_year", hijriYear)
       .in("arwah_name", rawNames)
       .limit(20)
 

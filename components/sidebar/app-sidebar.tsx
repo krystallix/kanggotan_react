@@ -34,6 +34,11 @@ const mainMenu: NavMainItem[] = [
     icon: Grid2X2,
   },
   {
+    title: "Server",
+    url: "/dashboard/health",
+    icon: Activity,
+  },
+  {
     title: "Haul Massal",
     url: "/dashboard/haul/data",
     icon: Ghost,

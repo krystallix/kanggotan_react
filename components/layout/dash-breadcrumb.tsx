@@ -14,6 +14,7 @@ import { Fragment, memo } from "react"
 
 const LABEL_MAP: Record<string, string> = {
   dashboard: "Dashboard",
+  health: "Server",
   organisasi: "Organisasi",
   profil: "Profil & Visi Misi",
   pengurus: "Struktur Pengurus",

@@ -1,10 +1,14 @@
 import crypto from "crypto"
-import { NextResponse } from "next/server"
+import { after, NextResponse } from "next/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
 import {
   buildDefaultHaulSettings,
+  formatHijriYear,
+  getCurrentHijriYear,
   maskWhatsapp,
+  MIN_HAUL_HIJRI_YEAR,
+  normalizeToHijriYear,
   type HaulOrder,
   type HaulOrderItem,
   type HaulOrderPublicDetail,
@@ -12,6 +16,7 @@ import {
   type HaulSettings,
 } from "@/types/haul-order"
 import { checkRisewiseTransaction, isRisewiseConfigured } from "@/lib/haul/risewise"
+import { sendHaulOrderPaidWhatsapp } from "@/lib/haul/whatsapp"
 
 export function getAdminSupabase() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -79,27 +84,101 @@ export async function requireSuperAdminUser() {
   return check
 }
 
+export async function getActiveHaulHijriYear(): Promise<number> {
+  const fallback = getCurrentHijriYear()
+  try {
+    const admin = getAdminSupabase()
+    const { data: openRow } = await admin
+      .schema("db_kanggotan2")
+      .from("haul_settings")
+      .select("hijri_year")
+      .eq("is_open", true)
+      .order("hijri_year", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (openRow?.hijri_year) {
+      return Number(openRow.hijri_year)
+    }
+
+    const { data: latestRow } = await admin
+      .schema("db_kanggotan2")
+      .from("haul_settings")
+      .select("hijri_year")
+      .order("hijri_year", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    if (latestRow?.hijri_year) {
+      return Math.max(Number(latestRow.hijri_year), fallback)
+    }
+  } catch {
+    // Fallback ke tahun Hijriah saat ini
+  }
+  return fallback
+}
+
+export async function getAvailableHaulHijriYears(): Promise<number[]> {
+  const currentHijri = getCurrentHijriYear()
+  let maxHijri = currentHijri
+
+  try {
+    const admin = getAdminSupabase()
+    const { data } = await admin
+      .schema("db_kanggotan2")
+      .from("haul_settings")
+      .select("hijri_year")
+      .order("hijri_year", { ascending: false })
+      .limit(50)
+
+    for (const row of data || []) {
+      const y = Number(row.hijri_year)
+      if (Number.isInteger(y) && y > maxHijri) {
+        maxHijri = y
+      }
+    }
+  } catch {
+    // Gunakan range standar jika query gagal
+  }
+
+  const years: number[] = []
+  for (let y = maxHijri; y >= MIN_HAUL_HIJRI_YEAR; y--) {
+    years.push(y)
+  }
+  return years
+}
+
 export async function getHaulSettingsForYear(
-  year = new Date().getFullYear()
+  yearOrHijri?: number
 ): Promise<{ settings: HaulSettings; fromDb: boolean }> {
+  const hijriYear =
+    yearOrHijri != null
+      ? normalizeToHijriYear(yearOrHijri)
+      : await getActiveHaulHijriYear()
+
   try {
     const admin = getAdminSupabase()
     const { data, error } = await admin
       .schema("db_kanggotan2")
       .from("haul_settings")
       .select("*")
-      .eq("year", year)
+      .eq("hijri_year", hijriYear)
       .maybeSingle()
 
     if (error || !data) {
-      return { settings: buildDefaultHaulSettings(year), fromDb: false }
+      return { settings: buildDefaultHaulSettings(hijriYear), fromDb: false }
     }
 
     return {
       settings: {
-        ...buildDefaultHaulSettings(year),
+        ...buildDefaultHaulSettings(hijriYear),
         ...data,
-        year: Number(data.year),
+        hijri_year: Number(data.hijri_year),
+        year: data.year != null ? Number(data.year) : null,
+        display_label:
+          typeof data.display_label === "string" && data.display_label.trim()
+            ? data.display_label.trim()
+            : formatHijriYear(Number(data.hijri_year)),
         price_per_arwah: Number(data.price_per_arwah),
         qris_expiry_minutes: Number(data.qris_expiry_minutes),
         max_pending_cash_per_phone: Number(data.max_pending_cash_per_phone ?? 2),
@@ -107,7 +186,7 @@ export async function getHaulSettingsForYear(
       fromDb: true,
     }
   } catch {
-    return { settings: buildDefaultHaulSettings(year), fromDb: false }
+    return { settings: buildDefaultHaulSettings(hijriYear), fromDb: false }
   }
 }
 
@@ -187,13 +266,47 @@ export async function promoteHaulOrderServer(params: {
     throw new Error(error.message)
   }
 
-  return data as {
+  const result = data as {
     already_promoted: boolean
     order_code: string
     sender_id: number
     arwah_count?: number
     payment_status: string
   }
+
+  // Kirim notifikasi WA HANYA saat pembayaran baru sukses & arwah resmi masuk tabel asli
+  // (already_promoted === false menjamin tidak pernah dobel kirim meski webhook & polling bersamaan)
+  if (
+    result &&
+    !result.already_promoted &&
+    result.payment_status === "paid" &&
+    Boolean(result.sender_id) &&
+    (result.arwah_count ?? 0) > 0
+  ) {
+    const orderCode = result.order_code
+    const sendNotificationTask = async () => {
+      try {
+        const promotedOrder = await fetchOrderWithItemsByCode(orderCode)
+        if (promotedOrder) {
+          await sendHaulOrderPaidWhatsapp(promotedOrder)
+        }
+      } catch (err) {
+        console.error(
+          `[promoteHaulOrderServer] Error saat memicu notifikasi WA untuk ${orderCode}:`,
+          err
+        )
+      }
+    }
+
+    try {
+      after(sendNotificationTask)
+    } catch {
+      // Fallback jika dipanggil di luar Next.js request scope
+      void sendNotificationTask()
+    }
+  }
+
+  return result
 }
 
 export async function fetchOrderWithItemsByCode(
@@ -224,9 +337,11 @@ export async function fetchOrderWithItemsByCode(
 }
 
 export function toPublicOrderSummary(order: HaulOrder): HaulOrderPublicSummary {
+  const hijriYear = normalizeToHijriYear(order.hijri_year ?? order.year)
   return {
     order_code: order.order_code,
-    year: order.year,
+    hijri_year: hijriYear,
+    year: order.year ?? null,
     sender_name: order.sender_name,
     sender_address: order.sender_address,
     sender_phone_masked: maskWhatsapp(order.sender_phone),

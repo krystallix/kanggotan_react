@@ -35,6 +35,7 @@ import {
   buildDefaultHaulSettings,
   formatDateTimeWib,
   formatRupiah,
+  getCurrentHijriYear,
   type HaulOrder,
   type HaulSettings,
   type QrisAmountStrategy,
@@ -111,10 +112,10 @@ function jakartaDatetimeLocalToIso(localValue: string): string | null {
 
 export default function HaulPesananClient() {
   const { isSuperAdmin: authIsSuperAdmin } = useAuth()
-  const currentYear = new Date().getFullYear()
-  const years = Array.from({ length: 4 }, (_, i) => currentYear + 1 - i)
+  const currentHijriYear = getCurrentHijriYear()
+  const years = Array.from({ length: 5 }, (_, i) => currentHijriYear + 2 - i)
 
-  const [year, setYear] = useState(currentYear)
+  const [year, setYear] = useState(currentHijriYear)
   const [tab, setTab] = useState<TabKey>("all")
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -122,7 +123,7 @@ export default function HaulPesananClient() {
   const [orders, setOrders] = useState<HaulOrder[]>([])
   const [stats, setStats] = useState<OrderStats | null>(null)
   const [settings, setSettings] = useState<HaulSettings>(() =>
-    buildDefaultHaulSettings(currentYear)
+    buildDefaultHaulSettings(currentHijriYear)
   )
   const [serverSuperAdmin, setServerSuperAdmin] = useState(false)
   const [dbMissing, setDbMissing] = useState(false)
@@ -243,7 +244,7 @@ export default function HaulPesananClient() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          year,
+          hijri_year: year,
           price_per_arwah: Number(settingsForm.price_per_arwah),
           is_open: settingsForm.is_open,
           allow_qris: settingsForm.allow_qris,
@@ -269,7 +270,7 @@ export default function HaulPesananClient() {
       }
       if (json.settings) setSettings(json.settings)
       setSettingsOpen(false)
-      toast.success(`Pengaturan Haul ${year} tersimpan`)
+      toast.success(`Pengaturan Haul ${year} H tersimpan`)
       await fetchOrders()
     } catch (err) {
       toast.error(
@@ -391,7 +392,7 @@ export default function HaulPesananClient() {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl font-bold tracking-tight text-foreground">
-                Pesanan Mandiri Haul {year}
+                Pesanan Mandiri Haul {year} H
               </h1>
               <span
                 className={cn(
@@ -424,13 +425,13 @@ export default function HaulPesananClient() {
               value={String(year)}
               onValueChange={(v) => setYear(Number(v))}
             >
-              <SelectTrigger className="h-8 w-[100px] bg-card text-xs">
+              <SelectTrigger className="h-8 w-[112px] bg-card text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {years.map((y) => (
                   <SelectItem key={y} value={String(y)}>
-                    {y}
+                    {y} H
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -535,7 +536,7 @@ export default function HaulPesananClient() {
 
             <div className="rounded-xl border border-border bg-card p-4">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Total Arsip Arwah {year}</span>
+                <span>Total Arsip Arwah {year} H</span>
                 <CheckCircle2 className="size-3.5 text-primary" />
               </div>
               <p className="mt-1 font-mono text-xl font-black text-foreground tabular-nums">
@@ -983,7 +984,7 @@ export default function HaulPesananClient() {
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <SlidersHorizontal className="size-4 text-primary" />
-                  Pengaturan Haul Massal {year} (Super Admin)
+                  Pengaturan Haul Massal {year} H (Super Admin)
                 </DialogTitle>
                 <DialogDescription>
                   Atur status buka/tutup pendaftaran mandiri, tarif per arwah, metode bayar, dan batas tanggal & jam penyetoran tunai.

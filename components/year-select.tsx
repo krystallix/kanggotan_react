@@ -36,20 +36,20 @@ export default function YearSelect({ years, selectedYear }: YearSelectProps) {
   }
 
   if (!mounted) {
-    return <div className="h-9 w-25 rounded-md border border-input bg-transparent" />
+    return <div className="h-9 w-28 rounded-md border border-input bg-transparent" />
   }
 
   return (
     <Select value={selectedYear.toString()} onValueChange={handleYearChange}>
-      <SelectTrigger className="w-25">
+      <SelectTrigger className="w-28">
         <SelectValue placeholder="Pilih tahun" />
       </SelectTrigger>
       <SelectContent>
         <SelectGroup>
-          <SelectLabel>Tahun</SelectLabel>
+          <SelectLabel>Tahun Hijriah</SelectLabel>
           {years.map((year) => (
             <SelectItem key={year} value={year.toString()}>
-              {year}
+              {year} H
             </SelectItem>
           ))}
         </SelectGroup>

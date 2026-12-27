@@ -55,7 +55,9 @@ export async function POST(
       revalidatePath("/dashboard/haul/pesanan")
     }
 
-    const { settings } = await getHaulSettingsForYear(latestOrder.year)
+    const { settings } = await getHaulSettingsForYear(
+      latestOrder.hijri_year ?? latestOrder.year ?? undefined
+    )
     return NextResponse.json({
       success: true,
       promoted,

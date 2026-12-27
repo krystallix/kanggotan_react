@@ -2,7 +2,10 @@ import type { Metadata } from "next"
 import { Suspense } from "react"
 import Layout from "@/components/layout/home-layout"
 import DaftarMandiriClient from "@/components/haul/daftar-mandiri-client"
-import { getHaulSettingsForYear } from "@/lib/haul/server"
+import {
+  getActiveHaulHijriYear,
+  getHaulSettingsForYear,
+} from "@/lib/haul/server"
 import { isRisewiseConfigured } from "@/lib/haul/risewise"
 import { isCashBookingOpen, isRegistrationOpen } from "@/types/haul-order"
 import { SITE_URL } from "@/lib/site"
@@ -17,8 +20,8 @@ export const metadata: Metadata = {
 }
 
 export default async function HaulMassalDaftarPage() {
-  const year = new Date().getFullYear()
-  const { settings } = await getHaulSettingsForYear(year)
+  const hijriYear = await getActiveHaulHijriYear()
+  const { settings } = await getHaulSettingsForYear(hijriYear)
   const qrisConfigured = isRisewiseConfigured()
   const regOpen = isRegistrationOpen(settings)
   const qrisOpen = regOpen && settings.allow_qris && qrisConfigured

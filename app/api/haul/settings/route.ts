@@ -1,19 +1,25 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getHaulSettingsForYear } from "@/lib/haul/server"
+import {
+  getActiveHaulHijriYear,
+  getHaulSettingsForYear,
+} from "@/lib/haul/server"
 import { isRisewiseConfigured } from "@/lib/haul/risewise"
-import { isCashBookingOpen, isRegistrationOpen } from "@/types/haul-order"
+import {
+  isCashBookingOpen,
+  isRegistrationOpen,
+  normalizeToHijriYear,
+} from "@/types/haul-order"
 
 export const dynamic = "force-dynamic"
 
 export async function GET(request: NextRequest) {
-  const yearParam = Number(request.nextUrl.searchParams.get("year"))
-  const currentYear = new Date().getFullYear()
-  const year =
-    Number.isInteger(yearParam) && yearParam >= 2018 && yearParam <= currentYear + 1
-      ? yearParam
-      : currentYear
+  const sp = request.nextUrl.searchParams
+  const rawYear = sp.get("hijri") ?? sp.get("year")
+  const hijriYear = rawYear
+    ? normalizeToHijriYear(rawYear)
+    : await getActiveHaulHijriYear()
 
-  const { settings, fromDb } = await getHaulSettingsForYear(year)
+  const { settings, fromDb } = await getHaulSettingsForYear(hijriYear)
   const qrisConfigured = isRisewiseConfigured()
   const open = isRegistrationOpen(settings)
   const cashOpen = isCashBookingOpen(settings)

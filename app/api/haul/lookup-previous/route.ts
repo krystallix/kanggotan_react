@@ -28,8 +28,9 @@ export async function GET(request: NextRequest) {
     const { data: senders, error } = await admin
       .schema("db_kanggotan2")
       .from("senders")
-      .select("id, name, address, created_at")
+      .select("id, name, address, hijri_year, created_at")
       .ilike("name", `%${q}%`)
+      .order("hijri_year", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(12)
 
@@ -53,13 +54,18 @@ export async function GET(request: NextRequest) {
     }
 
     const results: PreviousSenderResult[] = senders
-      .map((s) => ({
-        id: s.id,
-        year: new Date(s.created_at).getFullYear(),
-        sender: s.name,
-        address: s.address || "",
-        arwahs: arwahMap.get(s.id) ?? [],
-      }))
+      .map((s) => {
+        const hijriYear =
+          Number(s.hijri_year) || new Date(s.created_at).getFullYear() - 579
+        return {
+          id: s.id,
+          hijri_year: hijriYear,
+          year: hijriYear,
+          sender: s.name,
+          address: s.address || "",
+          arwahs: arwahMap.get(s.id) ?? [],
+        }
+      })
       .filter((r) => r.arwahs.length > 0)
 
     return NextResponse.json({ results })

@@ -1,4 +1,9 @@
 import { getSendersWithArwahs } from '@/lib/supabase/queries-server'
+import {
+    getActiveHaulHijriYear,
+    getAvailableHaulHijriYears,
+} from '@/lib/haul/server'
+import { formatHijriYear, normalizeToHijriYear } from '@/types/haul-order'
 import HaulTable from "@/app/haul-massal/haul-table";
 import { HaulPagination } from "@/app/haul-massal/haul-pagination";
 import { Suspense } from "react";
@@ -57,21 +62,24 @@ async function HaulData({ year, page, pageSize, search }: {
 
 export default async function HaulDashboardPage({ searchParams }: PageProps) {
     const params = await searchParams
-    const YEAR = params.year ? Number(params.year) : new Date().getFullYear()
+    const [activeHijriYear, years] = await Promise.all([
+        getActiveHaulHijriYear(),
+        getAvailableHaulHijriYears(),
+    ])
+    const rawYear =
+        typeof params.hijri === 'string'
+            ? params.hijri
+            : typeof params.year === 'string'
+                ? params.year
+                : undefined
+    const HIJRI_YEAR = rawYear
+        ? normalizeToHijriYear(rawYear, activeHijriYear)
+        : activeHijriYear
     const PAGE = params.page ? Number(params.page) : 1
     const PAGESIZE = params.page_size ? Number(params.page_size) : 50
     const SEARCH = params.search ? String(params.search) : ""
 
-    const currentYear = new Date().getFullYear();
-    const startYear = 2018;
-
-    const years = Array.from(
-        { length: currentYear - startYear + 1 },
-        (_, i) => currentYear - i
-    );
-
-
-    const response = await getSendersWithArwahs(YEAR, PAGE, PAGESIZE, SEARCH)
+    const response = await getSendersWithArwahs(HIJRI_YEAR, PAGE, PAGESIZE, SEARCH)
 
     return (
         <DashLayout>
@@ -79,7 +87,7 @@ export default async function HaulDashboardPage({ searchParams }: PageProps) {
 
                 <div className="mb-6">
                     <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-                        Haul Massal {YEAR}
+                        Haul Massal {formatHijriYear(HIJRI_YEAR)}
                     </h1>
                     <p className="text-sm text-muted-foreground mt-1">
                         Kelola data pengirim dan arwah untuk acara haul massal
@@ -89,7 +97,7 @@ export default async function HaulDashboardPage({ searchParams }: PageProps) {
 
                 <HaulFilters
                     years={years}
-                    selectedYear={YEAR}
+                    selectedYear={HIJRI_YEAR}
                     totalResults={response?.total}
                     search={SEARCH}
                 />
@@ -97,11 +105,11 @@ export default async function HaulDashboardPage({ searchParams }: PageProps) {
 
                 <div className="bg-card rounded-lg border shadow-sm">
                     <Suspense
-                        key={`${YEAR}-${PAGE}-${SEARCH}`}
+                        key={`${HIJRI_YEAR}-${PAGE}-${SEARCH}`}
                         fallback={<HaulTableSkeleton />}
                     >
                         <HaulData
-                            year={YEAR}
+                            year={HIJRI_YEAR}
                             page={PAGE}
                             pageSize={PAGESIZE}
                             search={SEARCH}

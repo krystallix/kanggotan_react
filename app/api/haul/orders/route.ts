@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache"
 import {
   checkRateLimit,
   generateOrderCode,
+  getActiveHaulHijriYear,
   getAdminSupabase,
   getClientIp,
   getHaulSettingsForYear,
@@ -55,8 +56,9 @@ export async function POST(request: NextRequest) {
     }
 
     const input = parsed.data
-    const year = new Date().getFullYear()
-    const { settings, fromDb } = await getHaulSettingsForYear(year)
+    const hijriYear = await getActiveHaulHijriYear()
+    const masehiYear = new Date().getFullYear()
+    const { settings, fromDb } = await getHaulSettingsForYear(hijriYear)
 
     if (!fromDb) {
       return NextResponse.json(
@@ -140,7 +142,7 @@ export async function POST(request: NextRequest) {
 
     const senderName = cap(`${input.senderGreeting} ${input.senderName}`)
     const senderAddress = cap(input.senderAddress)
-    const orderCode = generateOrderCode(year)
+    const orderCode = generateOrderCode(hijriYear)
 
     // Tentukan batas waktu awal
     let expiresAtIso: string
@@ -169,7 +171,7 @@ export async function POST(request: NextRequest) {
       const qrisRes = await createRisewiseDynamicQris({
         amount: subtotal,
         externalId: orderCode,
-        description: `Haul Massal ${year} - ${senderName} (${arwahCount} arwah)`,
+        description: `Haul Massal ${hijriYear} H - ${senderName} (${arwahCount} arwah)`,
         amountStrategy: settings.qris_amount_strategy,
         expiryMinutes: settings.qris_expiry_minutes,
         returnUrl: `${origin}/haul-massal/pesanan/${orderCode}`,
@@ -186,7 +188,8 @@ export async function POST(request: NextRequest) {
       .from("haul_orders")
       .insert({
         order_code: orderCode,
-        year,
+        hijri_year: hijriYear,
+        year: masehiYear,
         sender_name: senderName,
         sender_address: senderAddress,
         sender_phone: normalizedPhone,

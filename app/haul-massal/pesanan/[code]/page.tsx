@@ -29,7 +29,9 @@ export default async function HaulPesananDetailPage({
   }
 
   const normalized = await expireOrderIfOverdue(order)
-  const { settings } = await getHaulSettingsForYear(normalized.year)
+  const { settings } = await getHaulSettingsForYear(
+    normalized.hijri_year ?? normalized.year ?? undefined
+  )
   const publicDetail = toPublicOrderDetail(normalized, settings)
 
   return (

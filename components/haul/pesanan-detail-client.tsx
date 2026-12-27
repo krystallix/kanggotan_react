@@ -197,7 +197,7 @@ export default function PesananDetailClient({
     `Assalamu'alaikum Panitia Haul Massal,\nSaya ingin mengajukan koreksi ejaan nama pada pesanan:\n• Kode Pesanan: ${order.order_code}\n• Pengirim: ${order.sender_name}\n\nBagian yang perlu dikoreksi:\n`
   )}`
   const shareWaText = encodeURIComponent(
-    `E-Kuitansi Haul Massal ${order.year} Masjid At-Ta'awun Kanggotan Lor\nKode: ${order.order_code}\nPengirim: ${order.sender_name}\nJumlah Arwah: ${order.arwah_count} (${formatRupiah(order.total_amount)})\nStatus: LUNAS\n\nCek kuitansi: ${typeof window !== "undefined" ? window.location.href : ""}`
+    `E-Kuitansi Haul Massal ${order.hijri_year} H Masjid At-Ta'awun Kanggotan Lor\nKode: ${order.order_code}\nPengirim: ${order.sender_name}\nJumlah Arwah: ${order.arwah_count} (${formatRupiah(order.total_amount)})\nStatus: LUNAS\n\nCek kuitansi: ${typeof window !== "undefined" ? window.location.href : ""}`
   )
 
   return (
@@ -466,7 +466,7 @@ export default function PesananDetailClient({
                     E-Kuitansi Resmi · Masjid At-Ta&apos;awun Kanggotan Lor
                   </p>
                   <h1 className="mt-1 text-xl font-extrabold">
-                    Haul Massal {order.year}
+                    Haul Massal {order.hijri_year} H
                   </h1>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-white">
@@ -572,7 +572,7 @@ export default function PesananDetailClient({
             </Button>
             <Button asChild variant="outline" size="sm" className="gap-1.5">
               <Link
-                href={`/haul-massal?year=${order.year}&search=${encodeURIComponent(order.sender_name)}`}
+                href={`/haul-massal?year=${order.hijri_year}&search=${encodeURIComponent(order.sender_name)}`}
               >
                 <ExternalLink className="size-3.5" />
                 Lihat di Arsip Publik

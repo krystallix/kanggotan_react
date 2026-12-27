@@ -4,8 +4,10 @@ export const SITE_DESCRIPTION =
 
 export const SITE_URL_FALLBACK = "https://kanggotan.site"
 
-function resolveSiteUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim()
+export function resolveSiteUrl(): string {
+  const configured =
+    process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim()
   if (configured) {
     try {
       const parsed = new URL(configured)
@@ -22,5 +24,5 @@ function resolveSiteUrl(): string {
 export const SITE_URL = resolveSiteUrl()
 
 export async function getSiteUrl(): Promise<string> {
-  return SITE_URL
+  return resolveSiteUrl()
 }

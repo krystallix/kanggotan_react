@@ -49,8 +49,8 @@ export default function HaulFilters({ years, selectedYear, totalResults, search 
                     ]);
 
                     const filename = search
-                        ? `Haul_Massal_${selectedYear}_filtered.xlsx`
-                        : `Haul_Massal_${selectedYear}.xlsx`;
+                        ? `Haul_Massal_${selectedYear}H_filtered.xlsx`
+                        : `Haul_Massal_${selectedYear}H.xlsx`;
 
                     await writeXlsxFile(
                         [headerRow, ...bodyRows],
@@ -62,7 +62,7 @@ export default function HaulFilters({ years, selectedYear, totalResults, search 
                                 { width: 32 },
                                 { width: 26 },
                             ],
-                            sheet: `Haul ${selectedYear}`,
+                            sheet: `Haul ${selectedYear} H`,
                         }
                     ).toFile(filename);
 

@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getHaulSettingsForYear, requireDashboardUser } from "@/lib/haul/server"
-import type { HaulOrder, HaulOrderItem } from "@/types/haul-order"
+import {
+  getActiveHaulHijriYear,
+  getHaulSettingsForYear,
+  requireDashboardUser,
+} from "@/lib/haul/server"
+import {
+  normalizeToHijriYear,
+  type HaulOrder,
+  type HaulOrderItem,
+} from "@/types/haul-order"
 
 export const dynamic = "force-dynamic"
 
@@ -9,12 +17,10 @@ export async function GET(request: NextRequest) {
   if (auth.error) return auth.error
 
   const sp = request.nextUrl.searchParams
-  const currentYear = new Date().getFullYear()
-  const parsedYear = Number(sp.get("year"))
-  const year =
-    Number.isInteger(parsedYear) && parsedYear >= 2018 && parsedYear <= currentYear + 1
-      ? parsedYear
-      : currentYear
+  const rawYear = sp.get("hijri") ?? sp.get("year")
+  const hijriYear = rawYear
+    ? normalizeToHijriYear(rawYear)
+    : await getActiveHaulHijriYear()
 
   const statusFilter = sp.get("status") || "all"
   const methodFilter = sp.get("method") || "all"
@@ -26,26 +32,23 @@ export async function GET(request: NextRequest) {
       .schema("db_kanggotan2")
       .from("haul_orders")
       .update({ payment_status: "expired", needs_manual_review: false })
-      .eq("year", year)
+      .eq("hijri_year", hijriYear)
       .eq("payment_status", "pending")
       .lte("expires_at", new Date().toISOString())
 
-    const [{ data: ordersData, error: ordersErr }, { settings, fromDb }, arwahTotalRes] =
+    const [{ data: ordersData, error: ordersErr }, { settings, fromDb }, countsRes] =
       await Promise.all([
         auth.admin
           .schema("db_kanggotan2")
           .from("haul_orders")
           .select("*")
-          .eq("year", year)
+          .eq("hijri_year", hijriYear)
           .order("created_at", { ascending: false })
           .limit(500),
-        getHaulSettingsForYear(year),
-        auth.admin
-          .schema("db_kanggotan2")
-          .from("arwahs")
-          .select("*", { count: "exact", head: true })
-          .gte("created_at", `${year}-01-01`)
-          .lt("created_at", `${year + 1}-01-01`),
+        getHaulSettingsForYear(hijriYear),
+        auth.admin.rpc("get_haul_counts_by_hijri_year", {
+          p_hijri_year: hijriYear,
+        }),
       ])
 
     if (ordersErr) {
@@ -107,7 +110,8 @@ export async function GET(request: NextRequest) {
     const paidOnlineArwahs =
       paidQris.reduce((s, o) => s + o.arwah_count, 0) +
       paidCash.reduce((s, o) => s + o.arwah_count, 0)
-    const totalArchiveArwahs = arwahTotalRes.count ?? 0
+    const countsData = (countsRes.data || {}) as { arwahs_count?: number }
+    const totalArchiveArwahs = Number(countsData.arwahs_count ?? 0)
     const estimatedManualArwahs = Math.max(0, totalArchiveArwahs - paidOnlineArwahs)
 
     const stats = {

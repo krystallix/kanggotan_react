@@ -57,7 +57,8 @@ export async function POST(
     )
   }
 
-  const { settings } = await getHaulSettingsForYear(order.year)
+  const orderHijriYear = order.hijri_year ?? order.year ?? undefined
+  const { settings } = await getHaulSettingsForYear(orderHijriYear)
   if (!isRegistrationOpen(settings) || !settings.allow_qris || !isRisewiseConfigured()) {
     return NextResponse.json(
       { error: "Metode QRIS otomatis sedang tidak tersedia." },
@@ -70,7 +71,7 @@ export async function POST(
     const qrisRes = await createRisewiseDynamicQris({
       amount: order.subtotal,
       externalId: order.order_code,
-      description: `Haul Massal ${order.year} - ${order.sender_name} (${order.arwah_count} arwah)`,
+      description: `Haul Massal ${settings.hijri_year} H - ${order.sender_name} (${order.arwah_count} arwah)`,
       amountStrategy: settings.qris_amount_strategy,
       expiryMinutes: settings.qris_expiry_minutes,
       returnUrl: `${origin}/haul-massal/pesanan/${order.order_code}`,

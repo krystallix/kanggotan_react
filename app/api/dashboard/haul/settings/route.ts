@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { revalidatePath } from "next/cache"
 import {
+  getActiveHaulHijriYear,
   getHaulSettingsForYear,
   requireDashboardUser,
   requireSuperAdminUser,
 } from "@/lib/haul/server"
 import {
+  formatHijriYear,
   haulSettingsUpdateSchema,
+  normalizeToHijriYear,
   normalizeWhatsapp,
 } from "@/types/haul-order"
 
@@ -16,13 +19,13 @@ export async function GET(request: NextRequest) {
   const auth = await requireDashboardUser()
   if (auth.error) return auth.error
 
-  const yearParam = Number(request.nextUrl.searchParams.get("year"))
-  const year =
-    Number.isInteger(yearParam) && yearParam >= 2018 && yearParam <= 2100
-      ? yearParam
-      : new Date().getFullYear()
+  const sp = request.nextUrl.searchParams
+  const rawYear = sp.get("hijri") ?? sp.get("year")
+  const hijriYear = rawYear
+    ? normalizeToHijriYear(rawYear)
+    : await getActiveHaulHijriYear()
 
-  const { settings, fromDb } = await getHaulSettingsForYear(year)
+  const { settings, fromDb } = await getHaulSettingsForYear(hijriYear)
   return NextResponse.json({
     settings,
     fromDb,
@@ -36,8 +39,14 @@ export async function PUT(request: NextRequest) {
   if (auth.error) return auth.error
 
   try {
-    const rawBody = await request.json()
-    const parsed = haulSettingsUpdateSchema.safeParse(rawBody)
+    const rawBody = (await request.json()) as Record<string, unknown>
+    const normalizedBody = {
+      ...rawBody,
+      hijri_year: normalizeToHijriYear(
+        (rawBody.hijri_year ?? rawBody.year) as number | string | undefined
+      ),
+    }
+    const parsed = haulSettingsUpdateSchema.safeParse(normalizedBody)
     if (!parsed.success) {
       return NextResponse.json(
         {
@@ -52,7 +61,9 @@ export async function PUT(request: NextRequest) {
       normalizeWhatsapp(v.panitia_whatsapp) || v.panitia_whatsapp.replace(/\D/g, "")
 
     const payload = {
-      year: v.year,
+      hijri_year: v.hijri_year,
+      year: new Date().getFullYear(),
+      display_label: v.display_label?.trim() || formatHijriYear(v.hijri_year),
       price_per_arwah: v.price_per_arwah,
       is_open: v.is_open,
       open_at: v.open_at || null,
@@ -70,7 +81,7 @@ export async function PUT(request: NextRequest) {
     const { data, error } = await auth.admin
       .schema("db_kanggotan2")
       .from("haul_settings")
-      .upsert(payload, { onConflict: "year" })
+      .upsert(payload, { onConflict: "hijri_year" })
       .select("*")
       .single()
 
@@ -85,7 +96,7 @@ export async function PUT(request: NextRequest) {
         .schema("db_kanggotan2")
         .from("haul_orders")
         .update({ expires_at: payload.cash_deadline_at })
-        .eq("year", v.year)
+        .eq("hijri_year", v.hijri_year)
         .eq("payment_method", "cash_panitia")
         .eq("payment_status", "pending")
     }

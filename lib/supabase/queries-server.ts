@@ -60,36 +60,34 @@ export async function getSendersWithArwahs(
   return data
 }
 
-export const getSendersCountServer = cache(async (year: number): Promise<number> => {
-  const supabase = createPublicClient()
-  const { count, error } = await supabase
-    .schema('db_kanggotan2')
-    .from('senders')
-    .select('*', { count: 'exact', head: true })
-    .gte('created_at', `${year}-01-01`)
-    .lt('created_at', `${year + 1}-01-01`)
+export const getHaulCountsServer = cache(
+  async (hijriYear: number): Promise<{ sendersCount: number; arwahsCount: number }> => {
+    const supabase = createPublicClient()
+    const { data, error } = await supabase.rpc('get_haul_counts_by_hijri_year', {
+      p_hijri_year: hijriYear,
+    })
 
-  if (error) {
-    console.error('Error counting senders:', error)
-    return 0
+    if (error || !data) {
+      console.error('Error counting haul data by hijri year:', error)
+      return { sendersCount: 0, arwahsCount: 0 }
+    }
+
+    const parsed = data as { senders_count?: number; arwahs_count?: number }
+    return {
+      sendersCount: Number(parsed.senders_count ?? 0),
+      arwahsCount: Number(parsed.arwahs_count ?? 0),
+    }
   }
-  return count ?? 0
+)
+
+export const getSendersCountServer = cache(async (hijriYear: number): Promise<number> => {
+  const { sendersCount } = await getHaulCountsServer(hijriYear)
+  return sendersCount
 })
 
-export const getArwahsCountServer = cache(async (year: number): Promise<number> => {
-  const supabase = createPublicClient()
-  const { count, error } = await supabase
-    .schema('db_kanggotan2')
-    .from('arwahs')
-    .select('*', { count: 'exact', head: true })
-    .gte('created_at', `${year}-01-01`)
-    .lt('created_at', `${year + 1}-01-01`)
-
-  if (error) {
-    console.error('Error counting arwahs:', error)
-    return 0
-  }
-  return count ?? 0
+export const getArwahsCountServer = cache(async (hijriYear: number): Promise<number> => {
+  const { arwahsCount } = await getHaulCountsServer(hijriYear)
+  return arwahsCount
 })
 
 // ── KEGIATAN PUBLIC QUERIES (CACHED PER REQUEST) ──

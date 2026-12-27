@@ -396,7 +396,7 @@ export default function DaftarMandiriClient({
     setArwahErrors({})
     setCopyModalOpen(false)
     toast.success(
-      `Disalin ${item.arwahs.length} nama arwah dari data ${item.sender} (${item.year})`
+      `Disalin ${item.arwahs.length} nama arwah dari data ${item.sender} (${item.hijri_year} H)`
     )
   }
 
@@ -466,7 +466,7 @@ export default function DaftarMandiriClient({
       const res = await fetch("/api/haul/check-duplicates", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ names: formattedNames, year: settings.year }),
+        body: JSON.stringify({ names: formattedNames, hijriYear: settings.hijri_year }),
       })
       if (res.ok) {
         const json = (await res.json()) as { duplicates?: DuplicateHit[] }
@@ -560,7 +560,7 @@ export default function DaftarMandiriClient({
       {/* Header */}
       <div className="mb-6">
         <p className="mb-1 text-xs font-semibold tracking-wide text-primary uppercase">
-          Pendaftaran Mandiri · Haul Massal {settings.year}
+          Pendaftaran Mandiri · Haul Massal {settings.hijri_year} H
         </p>
         <h1 className="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
           Daftarkan Nama Arwah
@@ -591,7 +591,7 @@ export default function DaftarMandiriClient({
             Pendaftaran Mandiri Sedang Ditutup
           </h2>
           <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-amber-900">
-            Saat ini pendaftaran mandiri Haul Massal {settings.year} belum dibuka atau sudah melewati batas waktu. Jika sudah pernah mendaftar, Anda tetap bisa melacak pesanan & mengunduh e-kuitansi.
+            Saat ini pendaftaran mandiri Haul Massal {settings.hijri_year} H belum dibuka atau sudah melewati batas waktu. Jika sudah pernah mendaftar, Anda tetap bisa melacak pesanan & mengunduh e-kuitansi.
           </p>
           <div className="mt-4 flex justify-center gap-2">
             <Button asChild variant="outline" size="sm">
@@ -1091,7 +1091,7 @@ export default function DaftarMandiriClient({
                         <p className="text-sm font-semibold text-foreground">
                           {item.sender}
                           <span className="ml-2 rounded bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
-                            Haul {item.year}
+                            Haul {item.hijri_year} H
                           </span>
                         </p>
                         {item.address && (

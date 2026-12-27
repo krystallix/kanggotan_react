@@ -6,8 +6,17 @@ import {
   getSendersCountServer,
   getSendersWithArwahs,
 } from "@/lib/supabase/queries-server"
-import { getHaulSettingsForYear } from "@/lib/haul/server"
-import { formatRupiah, isRegistrationOpen } from "@/types/haul-order"
+import {
+  getActiveHaulHijriYear,
+  getAvailableHaulHijriYears,
+  getHaulSettingsForYear,
+} from "@/lib/haul/server"
+import {
+  formatHijriYear,
+  formatRupiah,
+  isRegistrationOpen,
+  normalizeToHijriYear,
+} from "@/types/haul-order"
 import HaulFilters from "@/app/haul-massal/haul-filter"
 import HaulTable from "./haul-table"
 import { HaulPagination } from "./haul-pagination"
@@ -29,14 +38,20 @@ type PageProps = {
 
 export default async function HaulMassalPage({ searchParams }: PageProps) {
   const params = await searchParams
-  const currentYear = new Date().getFullYear()
-  const startYear = 2018
+  const [activeHijriYear, years] = await Promise.all([
+    getActiveHaulHijriYear(),
+    getAvailableHaulHijriYears(),
+  ])
 
-  const parsedYear = Number(params.year)
-  const YEAR =
-    Number.isInteger(parsedYear) && parsedYear >= startYear && parsedYear <= currentYear + 1
-      ? parsedYear
-      : currentYear
+  const rawYearParam =
+    typeof params.hijri === "string"
+      ? params.hijri
+      : typeof params.year === "string"
+        ? params.year
+        : undefined
+  const HIJRI_YEAR = rawYearParam
+    ? normalizeToHijriYear(rawYearParam, activeHijriYear)
+    : activeHijriYear
 
   const parsedPage = Number(params.page)
   const PAGE = Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : 1
@@ -49,16 +64,11 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
 
   const SEARCH = typeof params.search === "string" ? params.search.trim().slice(0, 100) : ""
 
-  const years = Array.from(
-    { length: currentYear - startYear + 1 },
-    (_, i) => currentYear - i
-  )
-
   const [response, sendersCount, arwahsCount, settingsRes] = await Promise.all([
-    getSendersWithArwahs(YEAR, PAGE, PAGESIZE, SEARCH),
-    getSendersCountServer(YEAR),
-    getArwahsCountServer(YEAR),
-    getHaulSettingsForYear(currentYear),
+    getSendersWithArwahs(HIJRI_YEAR, PAGE, PAGESIZE, SEARCH),
+    getSendersCountServer(HIJRI_YEAR),
+    getArwahsCountServer(HIJRI_YEAR),
+    getHaulSettingsForYear(activeHijriYear),
   ])
   const haulSettings = settingsRes.settings
   const registrationOpen = isRegistrationOpen(haulSettings)
@@ -89,11 +99,8 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
       <div className="py-12 sm:py-16">
         <FadeIn className="mb-8 flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <div>
-            <p className="mb-1.5 text-sm font-medium text-primary">
-              Bulan Sya&apos;ban · Kanggotan Lor
-            </p>
             <h1 className="text-3xl font-extrabold tracking-[-0.025em] text-foreground sm:text-4xl">
-              Haul Massal {YEAR}
+              Haul Massal {formatHijriYear(HIJRI_YEAR)}
             </h1>
             <p className="mt-2 max-w-[54ch] text-sm text-muted-foreground">
               Daftar pengirim dan nama arwah yang didoakan pada kegiatan Haul Massal Masjid At-Ta&apos;awun Kanggotan Lor.
@@ -129,8 +136,8 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
               <Sparkles className="size-3.5" />
               <span>
                 {registrationOpen
-                  ? `Pendaftaran Mandiri Haul ${currentYear} Dibuka`
-                  : `Layanan Pesanan Mandiri Haul ${currentYear}`}
+                  ? `Pendaftaran Mandiri Haul ${formatHijriYear(activeHijriYear)} Dibuka`
+                  : `Layanan Pesanan Mandiri Haul ${formatHijriYear(activeHijriYear)}`}
               </span>
             </div>
             <p className="text-sm font-bold text-foreground">
@@ -170,7 +177,7 @@ export default async function HaulMassalPage({ searchParams }: PageProps) {
 
         <HaulFilters
           years={years}
-          selectedYear={YEAR}
+          selectedYear={HIJRI_YEAR}
           totalResults={total}
           search={SEARCH}
         />

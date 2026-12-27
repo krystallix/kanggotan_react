@@ -12,8 +12,52 @@ export type QrisAmountStrategy =
   | "random_minus"
   | "exact"
 
+export const MIN_HAUL_HIJRI_YEAR = 1439
+export const MAX_HAUL_HIJRI_YEAR = 1600
+
+/**
+ * Menghitung tahun Hijriah berjalan berdasarkan kalender Umm al-Qura (WIB).
+ */
+export function getCurrentHijriYear(now = new Date()): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).formatToParts(now)
+    const yearStr = parts.find((p) => p.type === "year")?.value
+    const parsed = Number(yearStr)
+    if (Number.isInteger(parsed) && parsed >= 1400 && parsed <= 1600) {
+      return parsed
+    }
+  } catch {
+    // Fallback deterministik jika Intl islamic calendar tidak tersedia
+  }
+  return now.getFullYear() - 579
+}
+
+/**
+ * Menormalisasi parameter tahun (baik Hijriah 1439..1600 maupun legacy Masehi >= 2000)
+ * menjadi angka tahun Hijriah yang valid.
+ */
+export function normalizeToHijriYear(
+  raw: number | string | null | undefined,
+  fallback = getCurrentHijriYear()
+): number {
+  const num = Number(raw)
+  if (!Number.isInteger(num)) return fallback
+  if (num >= 1400 && num <= MAX_HAUL_HIJRI_YEAR) return num
+  if (num >= 2000 && num <= 2100) return num - 579
+  return fallback
+}
+
+export function formatHijriYear(hijriYear: number): string {
+  return `${hijriYear} H`
+}
+
 export type HaulSettings = {
-  year: number
+  hijri_year: number
+  year?: number | null
+  display_label?: string
   price_per_arwah: number
   is_open: boolean
   open_at: string | null
@@ -41,7 +85,8 @@ export type HaulOrderItem = {
 export type HaulOrder = {
   id: number
   order_code: string
-  year: number
+  hijri_year: number
+  year?: number | null
   sender_name: string
   sender_address: string
   sender_phone: string
@@ -68,7 +113,8 @@ export type HaulOrder = {
 
 export type HaulOrderPublicSummary = {
   order_code: string
-  year: number
+  hijri_year: number
+  year?: number | null
   sender_name: string
   sender_address: string
   sender_phone_masked: string
@@ -101,6 +147,7 @@ export type HaulOrderPublicDetail = HaulOrderPublicSummary & {
 
 export type PreviousSenderResult = {
   id: number
+  hijri_year: number
   year: number
   sender: string
   address: string
@@ -110,9 +157,14 @@ export type PreviousSenderResult = {
   }>
 }
 
-export function buildDefaultHaulSettings(year = new Date().getFullYear()): HaulSettings {
+export function buildDefaultHaulSettings(
+  hijriYear = getCurrentHijriYear()
+): HaulSettings {
+  const normalizedHijri = normalizeToHijriYear(hijriYear)
   return {
-    year,
+    hijri_year: normalizedHijri,
+    year: new Date().getFullYear(),
+    display_label: formatHijriYear(normalizedHijri),
     price_per_arwah: 5000,
     is_open: false,
     open_at: null,
@@ -211,7 +263,8 @@ export const createHaulOrderSchema = haulFormSchema.extend({
 export type CreateHaulOrderInput = z.infer<typeof createHaulOrderSchema>
 
 export const haulSettingsUpdateSchema = z.object({
-  year: z.number().int().min(2018).max(2100),
+  hijri_year: z.number().int().min(1400).max(1600),
+  display_label: z.string().max(60).optional(),
   price_per_arwah: z.number().int().min(0).max(1_000_000),
   is_open: z.boolean(),
   open_at: z.string().nullable().optional(),

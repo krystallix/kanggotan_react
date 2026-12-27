@@ -23,7 +23,9 @@ export async function GET(
   }
 
   const normalizedOrder = await expireOrderIfOverdue(order)
-  const { settings } = await getHaulSettingsForYear(normalizedOrder.year)
+  const { settings } = await getHaulSettingsForYear(
+    normalizedOrder.hijri_year ?? normalizedOrder.year ?? undefined
+  )
 
   return NextResponse.json({
     order: toPublicOrderDetail(normalizedOrder, settings),
