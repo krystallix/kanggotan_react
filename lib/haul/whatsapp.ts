@@ -56,15 +56,19 @@ export function formatHaulPaidWhatsappMessage(order: HaulOrderWithItems): string
   const publicArchiveUrl = buildHaulPublicSearchUrl(hijriYear, order.sender_name)
   const receiptUrl = buildHaulOrderReceiptUrl(order.order_code)
 
+  const divider = "━━━━━━━━━━━━━━"
   const sections = [
     `*KONFIRMASI HAUL MASSAL ${hijriLabel}*\nMasjid At-Ta'awun Kanggotan Lor`,
-    `Assalamu'alaikum Wr. Wb.\nPembayaran pesanan Haul Massal Anda telah *LUNAS* dan seluruh nama arwah sudah resmi masuk ke data Haul Massal ${hijriLabel}.`,
-    `*Informasi Pesanan:*\n${orderInfoLines.join("\n")}`,
+    `Assalamu'alaikum Wr. Wb.`,
+    `Pembayaran pesanan Haul Massal Anda sudah *LUNAS*. Seluruh nama arwah telah resmi masuk ke data Haul Massal ${hijriLabel}.`,
+    `${divider}\n*DETAIL PESANAN*\n${divider}\n${orderInfoLines.join("\n")}`,
     ...(arwahLines.length > 0
-      ? [`*Daftar Nama Arwah (${arwahLines.length}):*\n${arwahLines.join("\n")}`]
+      ? [
+          `${divider}\n*DAFTAR NAMA ARWAH (${arwahLines.length})*\n${divider}\n${arwahLines.join("\n")}`,
+        ]
       : []),
-    `*Cek Data di Halaman Publik Haul Massal:*\n${publicArchiveUrl}`,
-    `*E-Kuitansi Pesanan:*\n${receiptUrl}`,
+    `Cek data di halaman publik:\n${publicArchiveUrl}`,
+    `E-Kuitansi pesanan:\n${receiptUrl}`,
     `Jazakumullahu khairan. Semoga amal ibadah dan doa untuk para leluhur diterima Allah SWT.`,
   ]
 
