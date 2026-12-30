@@ -184,18 +184,33 @@ export async function exportRamadhanPiketPdf(params: {
     doc.setTextColor(95, 95, 95)
     doc.text("Masjid At-Ta'awun Kanggotan Lor", marginX, 19.5)
 
-    // Header kanan (tanpa tulisan "Untuk: ...")
-    doc.setFont("helvetica", "normal")
-    doc.setFontSize(8)
-    doc.setTextColor(120, 120, 120)
-    doc.text(
-      person
-        ? `${person.rtLabel}  •  Hal. ${pageIdx + 1} / ${totalPages}`
-        : `Spare  •  Hal. ${pageIdx + 1} / ${totalPages}`,
-      pageWidth - marginX,
-      19.5,
-      { align: "right" }
-    )
+    // Header kanan: Nama & RT + nomor halaman (tanpa kata "Untuk:")
+    if (person) {
+      doc.setFont("helvetica", "bold")
+      doc.setFontSize(11)
+      doc.setTextColor(20, 20, 20)
+      doc.text(person.label, pageWidth - marginX, 14, { align: "right" })
+
+      doc.setFont("helvetica", "normal")
+      doc.setFontSize(8)
+      doc.setTextColor(120, 120, 120)
+      doc.text(
+        `Hal. ${pageIdx + 1} / ${totalPages}`,
+        pageWidth - marginX,
+        19.5,
+        { align: "right" }
+      )
+    } else {
+      doc.setFont("helvetica", "normal")
+      doc.setFontSize(8)
+      doc.setTextColor(120, 120, 120)
+      doc.text(
+        `Spare  •  Hal. ${pageIdx + 1} / ${totalPages}`,
+        pageWidth - marginX,
+        19.5,
+        { align: "right" }
+      )
+    }
 
     autoTable(doc, {
       startY: 24,

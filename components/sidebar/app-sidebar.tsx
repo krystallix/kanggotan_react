@@ -8,6 +8,7 @@ import {
   Flag,
   Ghost,
   Grid2X2,
+  History,
   Images,
   MoonStar,
   Newspaper,
@@ -132,6 +133,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         icon: ShieldCheck,
       })
     }
+    items.push({
+      title: "Log Aktivitas",
+      url: "/dashboard/manage/logs",
+      icon: History,
+    })
     items.push({
       title: "Settings",
       url: "/dashboard/manage/settings",

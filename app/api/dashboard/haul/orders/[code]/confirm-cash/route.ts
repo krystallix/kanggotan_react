@@ -5,6 +5,7 @@ import {
   promoteHaulOrderServer,
   requireDashboardUser,
 } from "@/lib/haul/server"
+import { logActivityServer } from "@/lib/activity-log-server"
 
 export const dynamic = "force-dynamic"
 
@@ -56,6 +57,20 @@ export async function POST(
     revalidatePath("/haul-massal")
     revalidatePath("/dashboard/haul/data")
     revalidatePath("/dashboard/haul/pesanan")
+
+    await logActivityServer({
+      actorId: auth.user.id,
+      actorName: auth.displayName,
+      actorEmail: auth.user.email,
+      module: "haul",
+      action: "confirm_cash",
+      targetLabel: `${order.order_code} · ${order.sender_name}`,
+      changes: {
+        hijri_year: order.hijri_year,
+        arwah_count: order.arwah_count,
+        total_amount: order.total_amount,
+      },
+    })
 
     return NextResponse.json({
       success: true,

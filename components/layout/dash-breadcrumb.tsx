@@ -41,6 +41,7 @@ const LABEL_MAP: Record<string, string> = {
   qrcode: "QR Generator",
   manage: "Manage",
   users: "Users",
+  logs: "Log Aktivitas",
   settings: "Settings",
 }
 

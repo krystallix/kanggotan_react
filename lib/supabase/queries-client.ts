@@ -1,5 +1,6 @@
 // lib/supabase/queries-client.ts
 import { createClient } from '@/lib/supabase/client'
+import { logActivityClient } from '@/lib/activity-log'
 import { DeleteArwahResult, DeleteSenderResult } from '@/types/haul'
 import type {
   KategoriFormValues, KegiatanFormValues, LombaFormValues, PertandinganFormValues, KegiatanWithKategori, Sponsor, SponsorFormValues
@@ -107,6 +108,13 @@ export async function insertDataHaul(data: {
     console.error('Error inserting data:', error);
     throw error;
   }
+
+  logActivityClient({
+    module: 'haul',
+    action: 'create',
+    targetLabel: `${data.name} (${data.arwahs.length} arwah)`,
+    changes: { arwah_count: data.arwahs.length, address: data.address },
+  })
 
   return result;
 }
@@ -1350,6 +1358,11 @@ export async function upsertKemerdekaanEdisi(payload: {
     console.error('Error upserting kemerdekaan_edisi:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'update',
+    targetLabel: `Edisi ${payload.year} · ${payload.tema}`,
+  })
   return data as KemerdekaanEdisi
 }
 
@@ -1399,6 +1412,11 @@ export async function insertKemerdekaanPj(payload: {
     console.error('Error inserting kemerdekaan_pj:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'create',
+    targetLabel: `PJ ${payload.nama} (${payload.jabatan}) · ${payload.year}`,
+  })
   return data as KemerdekaanPj
 }
 
@@ -1433,6 +1451,11 @@ export async function updateKemerdekaanPj(
     console.error('Error updating kemerdekaan_pj:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'update',
+    targetLabel: `PJ ${payload.nama} (${payload.jabatan})`,
+  })
   return data as KemerdekaanPj
 }
 
@@ -1448,6 +1471,11 @@ export async function deleteKemerdekaanPj(id: number) {
     console.error('Error deleting kemerdekaan_pj:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'delete',
+    targetLabel: `PJ #${id}`,
+  })
   return { success: true }
 }
 
@@ -1506,6 +1534,12 @@ export async function insertKemerdekaanLomba(payload: {
     console.error('Error inserting kemerdekaan lomba:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'create',
+    targetLabel: `Lomba ${payload.nama} · ${payload.year}`,
+    changes: { pic: payload.pic_nama },
+  })
   return data as KemerdekaanLomba
 }
 
@@ -1548,6 +1582,12 @@ export async function updateKemerdekaanLomba(
     console.error('Error updating kemerdekaan lomba:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'update',
+    targetLabel: `Lomba ${payload.nama}`,
+    changes: { pic: payload.pic_nama },
+  })
   return data as KemerdekaanLomba
 }
 
@@ -1563,6 +1603,11 @@ export async function deleteKemerdekaanLomba(id: number) {
     console.error('Error deleting kemerdekaan lomba:', error)
     throw error
   }
+  logActivityClient({
+    module: 'kemerdekaan',
+    action: 'delete',
+    targetLabel: `Lomba #${id}`,
+  })
   return { success: true }
 }
 
@@ -1668,6 +1713,11 @@ export async function insertRamadhanPanitia(payload: {
     console.error('Error inserting ramadhan_panitia:', error)
     throw error
   }
+  logActivityClient({
+    module: 'ramadhan',
+    action: 'create',
+    targetLabel: `Panitia ${payload.nama} (${payload.jabatan}) · ${payload.hijri_year} H`,
+  })
   return data as RamadhanPanitia
 }
 
@@ -1702,6 +1752,11 @@ export async function updateRamadhanPanitia(
     console.error('Error updating ramadhan_panitia:', error)
     throw error
   }
+  logActivityClient({
+    module: 'ramadhan',
+    action: 'update',
+    targetLabel: `Panitia ${payload.nama} (${payload.jabatan})`,
+  })
   return data as RamadhanPanitia
 }
 
@@ -1717,6 +1772,11 @@ export async function deleteRamadhanPanitia(id: number) {
     console.error('Error deleting ramadhan_panitia:', error)
     throw error
   }
+  logActivityClient({
+    module: 'ramadhan',
+    action: 'delete',
+    targetLabel: `Panitia #${id}`,
+  })
   return { success: true }
 }
 
@@ -1776,6 +1836,12 @@ export async function insertRamadhanPiket(payload: {
     console.error('Error inserting ramadhan_piket:', error)
     throw error
   }
+  logActivityClient({
+    module: 'ramadhan',
+    action: 'create',
+    targetLabel: `Piket ${payload.jenis_piket} #${payload.sort_order ?? 0} · ${payload.hijri_year} H`,
+    changes: { petugas: payload.petugas },
+  })
   return data as RamadhanPiket
 }
 
@@ -1816,6 +1882,12 @@ export async function updateRamadhanPiket(
     console.error('Error updating ramadhan_piket:', error)
     throw error
   }
+  logActivityClient({
+    module: 'ramadhan',
+    action: 'update',
+    targetLabel: `Piket ${payload.jenis_piket} #${payload.sort_order ?? 0}`,
+    changes: { petugas: payload.petugas },
+  })
   return data as RamadhanPiket
 }
 
@@ -1831,5 +1903,10 @@ export async function deleteRamadhanPiket(id: number) {
     console.error('Error deleting ramadhan_piket:', error)
     throw error
   }
+  logActivityClient({
+    module: 'ramadhan',
+    action: 'delete',
+    targetLabel: `Piket #${id}`,
+  })
   return { success: true }
 }

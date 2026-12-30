@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient as createAdminClient } from "@supabase/supabase-js"
 import { createClient } from "@/lib/supabase/server"
+import { logActivityServer } from "@/lib/activity-log-server"
 
 const ALLOWED_ROLES = new Set([
   "superadmin",
@@ -165,6 +166,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: upsertErr.message }, { status: 400 })
     }
 
+    await logActivityServer({
+      actorId: check.user.id,
+      actorName: check.user.email || "Superadmin",
+      actorEmail: check.user.email,
+      module: "users",
+      action: "create",
+      targetLabel: `${fullName || email} (${role})`,
+      changes: { email, role, linked_existing: Boolean(existingUser) },
+    })
+
     return NextResponse.json({
       success: true,
       id: targetUserId,
@@ -229,6 +240,20 @@ export async function PATCH(request: Request) {
       }
     }
 
+    await logActivityServer({
+      actorId: check.user.id,
+      actorName: check.user.email || "Superadmin",
+      actorEmail: check.user.email,
+      module: "users",
+      action: "update",
+      targetLabel: body.id,
+      changes: {
+        ...(body.role ? { role: body.role } : {}),
+        ...(body.is_active !== undefined ? { is_active: body.is_active } : {}),
+        ...(body.password ? { password_reset: true } : {}),
+      },
+    })
+
     return NextResponse.json({ success: true })
   } catch (err) {
     return NextResponse.json(
@@ -265,6 +290,15 @@ export async function DELETE(request: Request) {
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 400 })
     }
+
+    await logActivityServer({
+      actorId: check.user.id,
+      actorName: check.user.email || "Superadmin",
+      actorEmail: check.user.email,
+      module: "users",
+      action: "delete",
+      targetLabel: id,
+    })
 
     return NextResponse.json({ success: true })
   } catch (err) {

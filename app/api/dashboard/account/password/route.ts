@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { requireDashboardUser } from "@/lib/haul/server"
+import { logActivityServer } from "@/lib/activity-log-server"
 
 export const dynamic = "force-dynamic"
 
@@ -28,6 +29,15 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+
+    await logActivityServer({
+      actorId: auth.user.id,
+      actorName: auth.displayName,
+      actorEmail: auth.user.email,
+      module: "settings",
+      action: "password_change",
+      targetLabel: auth.user.email || auth.displayName,
+    })
 
     return NextResponse.json({ success: true })
   } catch (err) {

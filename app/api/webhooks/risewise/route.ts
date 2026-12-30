@@ -5,6 +5,7 @@ import {
   getAdminSupabase,
   promoteHaulOrderServer,
 } from "@/lib/haul/server"
+import { logActivityServer } from "@/lib/activity-log-server"
 
 export const dynamic = "force-dynamic"
 
@@ -86,6 +87,20 @@ export async function POST(request: NextRequest) {
       revalidatePath("/haul-massal")
       revalidatePath("/dashboard/haul/data")
       revalidatePath("/dashboard/haul/pesanan")
+
+      if (!result.already_promoted) {
+        await logActivityServer({
+          actorName: "Risewise Webhook",
+          module: "haul",
+          action: "paid_webhook",
+          targetLabel: orderCode,
+          changes: {
+            arwah_count: result.arwah_count ?? null,
+            payer_name: data.payerName ?? null,
+            total_amount: data.totalAmount ?? null,
+          },
+        })
+      }
 
       return NextResponse.json({ ok: true, event, result })
     }

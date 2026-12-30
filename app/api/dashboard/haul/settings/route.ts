@@ -6,6 +6,7 @@ import {
   requireDashboardUser,
   requireSuperAdminUser,
 } from "@/lib/haul/server"
+import { logActivityServer } from "@/lib/activity-log-server"
 import {
   formatHijriYear,
   getCurrentHijriYear,
@@ -127,6 +128,21 @@ export async function PUT(request: NextRequest) {
     revalidatePath("/haul-massal")
     revalidatePath("/haul-massal/daftar")
     revalidatePath("/dashboard/haul/pesanan")
+
+    await logActivityServer({
+      actorId: auth.user.id,
+      actorName: auth.displayName,
+      actorEmail: auth.user.email,
+      module: "haul",
+      action: "update",
+      targetLabel: `Pengaturan Haul ${formatHijriYear(v.hijri_year)}`,
+      changes: {
+        is_open: v.is_open,
+        price_per_arwah: v.price_per_arwah,
+        allow_qris: v.allow_qris,
+        allow_cash_booking: v.allow_cash_booking,
+      },
+    })
 
     return NextResponse.json({ success: true, settings: data })
   } catch (err) {

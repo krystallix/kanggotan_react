@@ -4,6 +4,7 @@ import {
   fetchOrderWithItemsByCode,
   requireDashboardUser,
 } from "@/lib/haul/server"
+import { logActivityServer } from "@/lib/activity-log-server"
 
 export const dynamic = "force-dynamic"
 
@@ -45,5 +46,16 @@ export async function POST(
   }
 
   revalidatePath("/dashboard/haul/pesanan")
+
+  await logActivityServer({
+    actorId: auth.user.id,
+    actorName: auth.displayName,
+    actorEmail: auth.user.email,
+    module: "haul",
+    action: "cancel",
+    targetLabel: `${order.order_code} · ${order.sender_name}`,
+    changes: { previous_status: order.payment_status },
+  })
+
   return NextResponse.json({ success: true })
 }
