@@ -1,6 +1,8 @@
 import { cache } from 'react'
 import { createClient, createPublicClient } from '@/lib/supabase/server'
 import type { Kegiatan, KegiatanKategori, KegiatanWithKategori, Lomba, Pertandingan, Sponsor } from '@/types/kegiatan'
+import type { KemerdekaanEdisi, KemerdekaanLomba, KemerdekaanPj } from '@/types/kemerdekaan'
+import type { RamadhanEdisi, RamadhanPanitia, RamadhanPiket } from '@/types/ramadhan'
 import {
   DEFAULT_ORGANISASI_PROFIL,
   DEFAULT_PENGURUS,
@@ -501,4 +503,137 @@ export const getGaleriPublished = cache(async (): Promise<GaleriItem[]> => {
 
   if (error || !data) return []
   return data as GaleriItem[]
+})
+
+// ── SEMARAK KEMERDEKAAN PUBLIC QUERIES ──
+
+export const getKemerdekaanEdisiPublished = cache(async (): Promise<KemerdekaanEdisi[]> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_edisi')
+    .select('*')
+    .eq('is_published', true)
+    .order('year', { ascending: false })
+
+  if (error || !data) return []
+  return data as KemerdekaanEdisi[]
+})
+
+export const getKemerdekaanByYear = cache(async (year: number): Promise<{
+  edisi: KemerdekaanEdisi | null
+  pjList: KemerdekaanPj[]
+  lombaList: KemerdekaanLomba[]
+  sponsors: Sponsor[]
+}> => {
+  const supabase = createPublicClient()
+
+  const [edisiRes, pjRes, lombaRes, sponsorRes] = await Promise.all([
+    supabase
+      .schema('db_kanggotan2')
+      .from('kemerdekaan_edisi')
+      .select('*')
+      .eq('year', year)
+      .eq('is_published', true)
+      .maybeSingle(),
+    supabase
+      .schema('db_kanggotan2')
+      .from('kemerdekaan_pj')
+      .select('*')
+      .eq('year', year)
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true }),
+    supabase
+      .schema('db_kanggotan2')
+      .from('lomba')
+      .select('*')
+      .eq('year', year)
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true }),
+    supabase
+      .schema('db_kanggotan2')
+      .from('sponsor')
+      .select('*')
+      .eq('year', year)
+      .eq('program', 'kemerdekaan')
+      .order('id', { ascending: true }),
+  ])
+
+  return {
+    edisi: (edisiRes.data as KemerdekaanEdisi | null) ?? null,
+    pjList: (pjRes.data as KemerdekaanPj[] | null) ?? [],
+    lombaList: (lombaRes.data as KemerdekaanLomba[] | null) ?? [],
+    sponsors: (sponsorRes.data as Sponsor[] | null) ?? [],
+  }
+})
+
+export const getSponsorsByProgramYear = cache(
+  async (program: string, year: number): Promise<Sponsor[]> => {
+    const supabase = createPublicClient()
+    const { data, error } = await supabase
+      .schema('db_kanggotan2')
+      .from('sponsor')
+      .select('*')
+      .eq('program', program)
+      .eq('year', year)
+      .order('id', { ascending: true })
+
+    if (error || !data) return []
+    return data as Sponsor[]
+  }
+)
+
+// ── RAMADHAN PUBLIC QUERIES ──
+
+export const getRamadhanEdisiPublished = cache(async (): Promise<RamadhanEdisi[]> => {
+  const supabase = createPublicClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_edisi')
+    .select('*')
+    .eq('is_published', true)
+    .order('hijri_year', { ascending: false })
+
+  if (error || !data) return []
+  return data as RamadhanEdisi[]
+})
+
+export const getRamadhanByHijriYear = cache(async (hijriYear: number): Promise<{
+  edisi: RamadhanEdisi | null
+  panitiaList: RamadhanPanitia[]
+  piketList: RamadhanPiket[]
+}> => {
+  const supabase = createPublicClient()
+
+  const [edisiRes, panitiaRes, piketRes] = await Promise.all([
+    supabase
+      .schema('db_kanggotan2')
+      .from('ramadhan_edisi')
+      .select('*')
+      .eq('hijri_year', hijriYear)
+      .eq('is_published', true)
+      .maybeSingle(),
+    supabase
+      .schema('db_kanggotan2')
+      .from('ramadhan_panitia')
+      .select('*')
+      .eq('hijri_year', hijriYear)
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true }),
+    supabase
+      .schema('db_kanggotan2')
+      .from('ramadhan_piket')
+      .select('*')
+      .eq('hijri_year', hijriYear)
+      .order('hari_ke', { ascending: true, nullsFirst: false })
+      .order('tanggal', { ascending: true, nullsFirst: false })
+      .order('sort_order', { ascending: true })
+      .order('id', { ascending: true }),
+  ])
+
+  return {
+    edisi: (edisiRes.data as RamadhanEdisi | null) ?? null,
+    panitiaList: (panitiaRes.data as RamadhanPanitia[] | null) ?? [],
+    piketList: (piketRes.data as RamadhanPiket[] | null) ?? [],
+  }
 })

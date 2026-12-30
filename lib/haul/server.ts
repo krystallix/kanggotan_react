@@ -49,7 +49,16 @@ export async function requireDashboardUser() {
     .eq("user_id", user.id)
     .maybeSingle()
 
-  if (roleRow && !roleRow.is_active) {
+  if (!roleRow) {
+    return {
+      error: NextResponse.json(
+        { error: "Akun Anda tidak terdaftar sebagai pengurus RISMA Kanggotan." },
+        { status: 403 }
+      ),
+    }
+  }
+
+  if (!roleRow.is_active) {
     return {
       error: NextResponse.json(
         { error: "Akun pengurus dinonaktifkan." },
@@ -58,8 +67,8 @@ export async function requireDashboardUser() {
     }
   }
 
-  const role = roleRow?.role ?? "admin"
-  const isSuperAdmin = Boolean(roleRow?.is_active && roleRow?.role === "superadmin")
+  const role = roleRow.role
+  const isSuperAdmin = Boolean(roleRow.is_active && roleRow.role === "superadmin")
 
   return {
     user,

@@ -9,11 +9,13 @@ import type { User } from "@supabase/supabase-js"
 import {
   Activity,
   BookHeart,
+  Flag,
   Home,
   Images,
   LayoutDashboard,
   LogIn,
   Menu,
+  MoonStar,
   Newspaper,
   Users,
 } from "lucide-react"
@@ -44,16 +46,28 @@ import { cn } from "@/lib/utils"
 
 const LIST_KEGIATAN = [
   {
-    title: "Agenda & Turnamen",
-    description: "Jadwal kegiatan, daftar lomba, dan klasemen pertandingan.",
-    href: "/kegiatan",
-    icon: Activity,
+    title: "Semarak Kemerdekaan",
+    description: "Struktur PJ panitia, daftar lomba, klasemen turnamen, & sponsor HUT RI.",
+    href: "/kemerdekaan",
+    icon: Flag,
+  },
+  {
+    title: "Ramadhan",
+    description: "Jadwal piket Ramadhan & susunan panitia Ramadhan Masjid At-Ta'awun.",
+    href: "/ramadhan",
+    icon: MoonStar,
   },
   {
     title: "Haul Massal",
     description: "Daftar nama arwah, pendaftaran mandiri, & arsip Haul Sya'ban.",
     href: "/haul-massal",
     icon: BookHeart,
+  },
+  {
+    title: "Kegiatan Umum",
+    description: "Jadwal agenda keagamaan dan kegiatan sosial RISMA.",
+    href: "/kegiatan",
+    icon: Activity,
   },
   {
     title: "Galeri Dokumentasi",

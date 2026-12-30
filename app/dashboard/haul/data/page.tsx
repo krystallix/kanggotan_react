@@ -1,3 +1,5 @@
+import Link from "next/link"
+import { ArrowUpRight } from "lucide-react"
 import { getSendersWithArwahs } from '@/lib/supabase/queries-server'
 import {
     getActiveHaulHijriYear,
@@ -83,17 +85,26 @@ export default async function HaulDashboardPage({ searchParams }: PageProps) {
 
     return (
         <DashLayout>
-            <div className='px-10 py-4'>
+            <div className="space-y-6">
+                <section className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                            Arsip Haul Massal {formatHijriYear(HIJRI_YEAR)}
+                        </h1>
+                        <p className="mt-0.5 text-sm text-muted-foreground">
+                            Kelola data pengirim dan nama arwah untuk arsip Haul Massal.
+                        </p>
+                    </div>
 
-                <div className="mb-6">
-                    <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-                        Haul Massal {formatHijriYear(HIJRI_YEAR)}
-                    </h1>
-                    <p className="text-sm text-muted-foreground mt-1">
-                        Kelola data pengirim dan arwah untuk acara haul massal
-                    </p>
-                </div>
-
+                    <Link
+                        href={`/haul-massal?year=${HIJRI_YEAR}`}
+                        target="_blank"
+                        className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                    >
+                        Halaman Publik
+                        <ArrowUpRight className="size-3.5" />
+                    </Link>
+                </section>
 
                 <HaulFilters
                     years={years}
@@ -102,8 +113,7 @@ export default async function HaulDashboardPage({ searchParams }: PageProps) {
                     search={SEARCH}
                 />
 
-
-                <div className="bg-card rounded-lg border shadow-sm">
+                <div className="overflow-hidden rounded-xl border border-border bg-card">
                     <Suspense
                         key={`${HIJRI_YEAR}-${PAGE}-${SEARCH}`}
                         fallback={<HaulTableSkeleton />}

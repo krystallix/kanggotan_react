@@ -127,10 +127,6 @@ export default async function Page() {
             <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-14">
               {/* Left */}
               <FadeIn className="lg:col-span-7">
-                <p className="mb-4 text-sm font-semibold text-primary">
-                  {profil.sub_nama} · {profil.wilayah.split(",")[0]}
-                </p>
-
                 <h1 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[3.5rem]">
                   {profil.hero_judul}
                 </h1>

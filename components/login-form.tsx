@@ -20,6 +20,7 @@ export function LoginForm({
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
   const searchParams = useSearchParams()
+  const unauthorizedParam = searchParams.get("error") === "unauthorized"
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -28,12 +29,31 @@ export function LoginForm({
     setError(null)
 
     try {
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
-      if (authError) {
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+      if (authError || !authData.user) {
         setError("Email atau kata sandi tidak valid. Silakan periksa kembali.")
+        return
+      }
+
+      // Pastikan akun terdaftar & aktif di whitelist project db_kanggotan2.user_roles
+      const { data: roleRow } = await supabase
+        .schema("db_kanggotan2")
+        .from("user_roles")
+        .select("is_active")
+        .eq("user_id", authData.user.id)
+        .maybeSingle()
+
+      if (!roleRow || !roleRow.is_active) {
+        await supabase.auth.signOut()
+        setError(
+          roleRow && !roleRow.is_active
+            ? "Akun pengurus Anda sedang dinonaktifkan."
+            : "Akun ini tidak memiliki akses ke dashboard RISMA Kanggotan."
+        )
         return
       }
 
@@ -99,9 +119,9 @@ export function LoginForm({
           </div>
         </Field>
 
-        {error && (
+        {(error || unauthorizedParam) && (
           <p role="alert" className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-sm font-medium text-destructive">
-            {error}
+            {error || "Akun Anda tidak memiliki akses ke dashboard RISMA Kanggotan."}
           </p>
         )}
 

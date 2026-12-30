@@ -15,6 +15,16 @@ import type {
   DokumenRismaJenis,
   DokumenTtd,
 } from '@/types/dokumen-risma'
+import type {
+  KemerdekaanEdisi,
+  KemerdekaanLomba,
+  KemerdekaanPj,
+} from '@/types/kemerdekaan'
+import type {
+  RamadhanEdisi,
+  RamadhanPanitia,
+  RamadhanPiket,
+} from '@/types/ramadhan'
 import {
   DEFAULT_ORGANISASI_PROFIL,
   type Artikel,
@@ -290,6 +300,47 @@ export async function insertKategori(data: KategoriFormValues) {
     })
   if (error) { console.error('Error insert kategori:', error); throw error }
   return { success: true }
+}
+
+export async function findOrCreateKategoriByName(rawName: string): Promise<{
+  id: number
+  name: string
+}> {
+  const name = rawName.trim().replace(/\s+/g, ' ')
+  if (!name) throw new Error('Nama kategori wajib diisi')
+
+  const supabase = createClient()
+  const { data: existing } = await supabase
+    .schema('db_kanggotan2')
+    .from('kegiatan_kategori')
+    .select('id, name')
+    .ilike('name', name)
+    .limit(1)
+    .maybeSingle()
+
+  if (existing) {
+    return existing as { id: number; name: string }
+  }
+
+  const { data: inserted, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kegiatan_kategori')
+    .insert({
+      name,
+      description: null,
+      icon: 'CalendarDays',
+      sort_order: 10,
+      is_active: true,
+    })
+    .select('id, name')
+    .single()
+
+  if (error || !inserted) {
+    console.error('Error creating kategori:', error)
+    throw error || new Error('Gagal membuat kategori baru')
+  }
+
+  return inserted as { id: number; name: string }
 }
 
 export async function updateKategori(id: number, data: KategoriFormValues) {
@@ -1245,6 +1296,539 @@ export async function deleteDokumenTtd(id: number) {
     .eq('id', id)
   if (error) {
     console.error('Error deleting dokumen_ttd:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── SEMARAK KEMERDEKAAN CLIENT QUERIES & MUTATIONS ──
+
+export async function getKemerdekaanEdisiAllClient(): Promise<KemerdekaanEdisi[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_edisi')
+    .select('*')
+    .order('year', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching kemerdekaan_edisi:', error)
+    throw error
+  }
+  return (data || []) as KemerdekaanEdisi[]
+}
+
+export async function upsertKemerdekaanEdisi(payload: {
+  year: number
+  tema: string
+  deskripsi?: string | null
+  tanggal_mulai?: string | null
+  tanggal_selesai?: string | null
+  lokasi?: string
+  is_published?: boolean
+}): Promise<KemerdekaanEdisi> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_edisi')
+    .upsert(
+      {
+        year: payload.year,
+        tema: payload.tema.trim(),
+        deskripsi: payload.deskripsi?.trim() || null,
+        tanggal_mulai: payload.tanggal_mulai || null,
+        tanggal_selesai: payload.tanggal_selesai || null,
+        lokasi: payload.lokasi?.trim() || 'Kanggotan Lor',
+        is_published: payload.is_published ?? true,
+      },
+      { onConflict: 'year' }
+    )
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error upserting kemerdekaan_edisi:', error)
+    throw error
+  }
+  return data as KemerdekaanEdisi
+}
+
+export async function getKemerdekaanPjByYearClient(year: number): Promise<KemerdekaanPj[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_pj')
+    .select('*')
+    .eq('year', year)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching kemerdekaan_pj:', error)
+    throw error
+  }
+  return (data || []) as KemerdekaanPj[]
+}
+
+export async function insertKemerdekaanPj(payload: {
+  year: number
+  nama: string
+  jabatan: string
+  seksi?: string
+  kontak?: string | null
+  catatan?: string | null
+  sort_order?: number
+}): Promise<KemerdekaanPj> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_pj')
+    .insert({
+      year: payload.year,
+      nama: payload.nama.trim(),
+      jabatan: payload.jabatan.trim(),
+      seksi: payload.seksi?.trim() || '',
+      kontak: payload.kontak?.trim() || null,
+      catatan: payload.catatan?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+    })
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error inserting kemerdekaan_pj:', error)
+    throw error
+  }
+  return data as KemerdekaanPj
+}
+
+export async function updateKemerdekaanPj(
+  id: number,
+  payload: {
+    nama: string
+    jabatan: string
+    seksi?: string
+    kontak?: string | null
+    catatan?: string | null
+    sort_order?: number
+  }
+): Promise<KemerdekaanPj> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_pj')
+    .update({
+      nama: payload.nama.trim(),
+      jabatan: payload.jabatan.trim(),
+      seksi: payload.seksi?.trim() || '',
+      kontak: payload.kontak?.trim() || null,
+      catatan: payload.catatan?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+    })
+    .eq('id', id)
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error updating kemerdekaan_pj:', error)
+    throw error
+  }
+  return data as KemerdekaanPj
+}
+
+export async function deleteKemerdekaanPj(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('kemerdekaan_pj')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting kemerdekaan_pj:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function getKemerdekaanLombaByYearClient(year: number): Promise<KemerdekaanLomba[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('lomba')
+    .select('*')
+    .eq('year', year)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching kemerdekaan lomba:', error)
+    throw error
+  }
+  return (data || []) as KemerdekaanLomba[]
+}
+
+export async function insertKemerdekaanLomba(payload: {
+  year: number
+  nama: string
+  deskripsi?: string | null
+  kategori_peserta?: string
+  tanggal?: string | null
+  jam?: string | null
+  lokasi?: string | null
+  pic_nama: string
+  pic_kontak?: string | null
+  sort_order?: number
+  has_pertandingan?: boolean
+}): Promise<KemerdekaanLomba> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('lomba')
+    .insert({
+      year: payload.year,
+      kegiatan_id: null,
+      nama: payload.nama.trim(),
+      deskripsi: payload.deskripsi?.trim() || null,
+      kategori_peserta: payload.kategori_peserta?.trim() || '',
+      tanggal: payload.tanggal || null,
+      jam: payload.jam || null,
+      lokasi: payload.lokasi?.trim() || null,
+      pic_nama: payload.pic_nama.trim(),
+      pic_kontak: payload.pic_kontak?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+      has_pertandingan: payload.has_pertandingan ?? false,
+    })
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error inserting kemerdekaan lomba:', error)
+    throw error
+  }
+  return data as KemerdekaanLomba
+}
+
+export async function updateKemerdekaanLomba(
+  id: number,
+  payload: {
+    nama: string
+    deskripsi?: string | null
+    kategori_peserta?: string
+    tanggal?: string | null
+    jam?: string | null
+    lokasi?: string | null
+    pic_nama: string
+    pic_kontak?: string | null
+    sort_order?: number
+    has_pertandingan?: boolean
+  }
+): Promise<KemerdekaanLomba> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('lomba')
+    .update({
+      nama: payload.nama.trim(),
+      deskripsi: payload.deskripsi?.trim() || null,
+      kategori_peserta: payload.kategori_peserta?.trim() || '',
+      tanggal: payload.tanggal || null,
+      jam: payload.jam || null,
+      lokasi: payload.lokasi?.trim() || null,
+      pic_nama: payload.pic_nama.trim(),
+      pic_kontak: payload.pic_kontak?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+      has_pertandingan: payload.has_pertandingan ?? false,
+    })
+    .eq('id', id)
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error updating kemerdekaan lomba:', error)
+    throw error
+  }
+  return data as KemerdekaanLomba
+}
+
+export async function deleteKemerdekaanLomba(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('lomba')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting kemerdekaan lomba:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+// ── RAMADHAN CLIENT QUERIES & MUTATIONS ──
+
+export async function getRamadhanEdisiAllClient(): Promise<RamadhanEdisi[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_edisi')
+    .select('*')
+    .order('hijri_year', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching ramadhan_edisi:', error)
+    throw error
+  }
+  return (data || []) as RamadhanEdisi[]
+}
+
+export async function upsertRamadhanEdisi(payload: {
+  hijri_year: number
+  masehi_year?: number | null
+  tema: string
+  deskripsi?: string | null
+  tanggal_mulai?: string | null
+  tanggal_selesai?: string | null
+  lokasi?: string
+  is_published?: boolean
+}): Promise<RamadhanEdisi> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_edisi')
+    .upsert(
+      {
+        hijri_year: payload.hijri_year,
+        masehi_year: payload.masehi_year ?? null,
+        tema: payload.tema.trim(),
+        deskripsi: payload.deskripsi?.trim() || null,
+        tanggal_mulai: payload.tanggal_mulai || null,
+        tanggal_selesai: payload.tanggal_selesai || null,
+        lokasi: payload.lokasi?.trim() || "Masjid At-Ta'awun Kanggotan Lor",
+        is_published: payload.is_published ?? true,
+      },
+      { onConflict: 'hijri_year' }
+    )
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error upserting ramadhan_edisi:', error)
+    throw error
+  }
+  return data as RamadhanEdisi
+}
+
+export async function getRamadhanPanitiaByYearClient(
+  hijriYear: number
+): Promise<RamadhanPanitia[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_panitia')
+    .select('*')
+    .eq('hijri_year', hijriYear)
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching ramadhan_panitia:', error)
+    throw error
+  }
+  return (data || []) as RamadhanPanitia[]
+}
+
+export async function insertRamadhanPanitia(payload: {
+  hijri_year: number
+  nama: string
+  jabatan: string
+  seksi?: string
+  kontak?: string | null
+  catatan?: string | null
+  sort_order?: number
+}): Promise<RamadhanPanitia> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_panitia')
+    .insert({
+      hijri_year: payload.hijri_year,
+      nama: payload.nama.trim(),
+      jabatan: payload.jabatan.trim(),
+      seksi: payload.seksi?.trim() || '',
+      kontak: payload.kontak?.trim() || null,
+      catatan: payload.catatan?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+    })
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error inserting ramadhan_panitia:', error)
+    throw error
+  }
+  return data as RamadhanPanitia
+}
+
+export async function updateRamadhanPanitia(
+  id: number,
+  payload: {
+    nama: string
+    jabatan: string
+    seksi?: string
+    kontak?: string | null
+    catatan?: string | null
+    sort_order?: number
+  }
+): Promise<RamadhanPanitia> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_panitia')
+    .update({
+      nama: payload.nama.trim(),
+      jabatan: payload.jabatan.trim(),
+      seksi: payload.seksi?.trim() || '',
+      kontak: payload.kontak?.trim() || null,
+      catatan: payload.catatan?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+    })
+    .eq('id', id)
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error updating ramadhan_panitia:', error)
+    throw error
+  }
+  return data as RamadhanPanitia
+}
+
+export async function deleteRamadhanPanitia(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_panitia')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting ramadhan_panitia:', error)
+    throw error
+  }
+  return { success: true }
+}
+
+export async function getRamadhanPiketByYearClient(
+  hijriYear: number
+): Promise<RamadhanPiket[]> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_piket')
+    .select('*')
+    .eq('hijri_year', hijriYear)
+    .order('hari_ke', { ascending: true, nullsFirst: false })
+    .order('tanggal', { ascending: true, nullsFirst: false })
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true })
+
+  if (error) {
+    console.error('Error fetching ramadhan_piket:', error)
+    throw error
+  }
+  return (data || []) as RamadhanPiket[]
+}
+
+export async function insertRamadhanPiket(payload: {
+  hijri_year: number
+  hari_ke?: number | null
+  tanggal?: string | null
+  jenis_piket: string
+  petugas: string
+  koordinator?: string | null
+  kontak?: string | null
+  waktu?: string | null
+  catatan?: string | null
+  sort_order?: number
+}): Promise<RamadhanPiket> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_piket')
+    .insert({
+      hijri_year: payload.hijri_year,
+      hari_ke: payload.hari_ke ?? null,
+      tanggal: payload.tanggal || null,
+      jenis_piket: payload.jenis_piket.trim() || 'Piket Ramadhan',
+      petugas: payload.petugas.trim(),
+      koordinator: payload.koordinator?.trim() || null,
+      kontak: payload.kontak?.trim() || null,
+      waktu: payload.waktu?.trim() || null,
+      catatan: payload.catatan?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+    })
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error inserting ramadhan_piket:', error)
+    throw error
+  }
+  return data as RamadhanPiket
+}
+
+export async function updateRamadhanPiket(
+  id: number,
+  payload: {
+    hari_ke?: number | null
+    tanggal?: string | null
+    jenis_piket: string
+    petugas: string
+    koordinator?: string | null
+    kontak?: string | null
+    waktu?: string | null
+    catatan?: string | null
+    sort_order?: number
+  }
+): Promise<RamadhanPiket> {
+  const supabase = createClient()
+  const { data, error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_piket')
+    .update({
+      hari_ke: payload.hari_ke ?? null,
+      tanggal: payload.tanggal || null,
+      jenis_piket: payload.jenis_piket.trim() || 'Piket Ramadhan',
+      petugas: payload.petugas.trim(),
+      koordinator: payload.koordinator?.trim() || null,
+      kontak: payload.kontak?.trim() || null,
+      waktu: payload.waktu?.trim() || null,
+      catatan: payload.catatan?.trim() || null,
+      sort_order: payload.sort_order ?? 0,
+    })
+    .eq('id', id)
+    .select('*')
+    .single()
+
+  if (error) {
+    console.error('Error updating ramadhan_piket:', error)
+    throw error
+  }
+  return data as RamadhanPiket
+}
+
+export async function deleteRamadhanPiket(id: number) {
+  const supabase = createClient()
+  const { error } = await supabase
+    .schema('db_kanggotan2')
+    .from('ramadhan_piket')
+    .delete()
+    .eq('id', id)
+
+  if (error) {
+    console.error('Error deleting ramadhan_piket:', error)
     throw error
   }
   return { success: true }

@@ -32,11 +32,14 @@ export type KegiatanWithKategori = Kegiatan & {
 
 export type Lomba = {
   id: number;
-  kegiatan_id: number;
+  year?: number;
+  kegiatan_id: number | null;
   nama: string;
   deskripsi: string | null;
+  kategori_peserta?: string;
   tanggal: string | null;
   jam: string | null;
+  lokasi?: string | null;
   pic_nama: string;
   pic_kontak: string | null;
   sort_order: number;

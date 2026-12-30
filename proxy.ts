@@ -23,15 +23,21 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const { supabaseResponse, user } = await updateSession(request)
+  const { supabaseResponse, user, hasProjectAccess } = await updateSession(
+    request,
+    { checkProjectAccess: isProtectedRoute || isAuthRoute }
+  )
 
-  if (isProtectedRoute && !user) {
+  if (isProtectedRoute && (!user || !hasProjectAccess)) {
     const redirectUrl = new URL('/login', request.url)
     redirectUrl.searchParams.set('redirectTo', pathname)
+    if (user && !hasProjectAccess) {
+      redirectUrl.searchParams.set('error', 'unauthorized')
+    }
     return NextResponse.redirect(redirectUrl)
   }
 
-  if (isAuthRoute && user) {
+  if (isAuthRoute && user && hasProjectAccess) {
     return NextResponse.redirect(new URL('/dashboard', request.url))
   }
 

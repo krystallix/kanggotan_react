@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import DashLayout from "@/components/layout/dash-layout"
 import { Button } from "@/components/ui/button"
-import { Plus, Pencil, Trash2, CalendarDays, Filter, X, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react"
+import { Plus, Pencil, Trash2, CalendarDays, Filter, X, ArrowUpDown, ArrowUp, ArrowDown, ArrowUpRight } from "lucide-react"
 import Link from "next/link"
 import { getKategoriAllClient, getAllKegiatanPaginatedClient, deleteKegiatan } from "@/lib/supabase/queries-client"
 import type { KegiatanWithKategori } from "@/types/kegiatan"
@@ -14,6 +14,9 @@ import {
 
 type SortKey = "title" | "kategori_name" | "date" | "year" | "is_published"
 type SortOrder = "asc" | "desc"
+
+const isDedicatedProgramKategori = (name: string) =>
+  /kemerdekaan|agustus|hut\s*ri|ramadhan|ramadan/i.test(name)
 
 function SortIcon({ active, order }: { active: boolean; order: SortOrder }) {
   if (!active) return <ArrowUpDown className="ml-1.5 size-3.5 text-muted-foreground/60" />
@@ -34,21 +37,29 @@ export default function KegiatanDashboardPage() {
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc")
 
   const fetchData = async () => {
-    const res = await getAllKegiatanPaginatedClient(1, 50, filterYear, filterKategori)
-    setData(res.data as (KegiatanWithKategori & { kategori_name: string })[])
-    setTotal(res.total)
+    const res = await getAllKegiatanPaginatedClient(1, 100, filterYear, filterKategori)
+    const filtered = (res.data as (KegiatanWithKategori & { kategori_name: string })[]).filter(
+      (item) => !isDedicatedProgramKategori(item.kategori_name)
+    )
+    setData(filtered)
+    setTotal(filtered.length)
   }
 
   useEffect(() => {
-    getKategoriAllClient().then((list) => setKategoriList(list))
+    getKategoriAllClient().then((list) =>
+      setKategoriList(list.filter((k) => !isDedicatedProgramKategori(k.name)))
+    )
   }, [])
 
   useEffect(() => {
     let active = true
-    getAllKegiatanPaginatedClient(1, 50, filterYear, filterKategori).then((res) => {
+    getAllKegiatanPaginatedClient(1, 100, filterYear, filterKategori).then((res) => {
       if (!active) return
-      setData(res.data as (KegiatanWithKategori & { kategori_name: string })[])
-      setTotal(res.total)
+      const filtered = (res.data as (KegiatanWithKategori & { kategori_name: string })[]).filter(
+        (item) => !isDedicatedProgramKategori(item.kategori_name)
+      )
+      setData(filtered)
+      setTotal(filtered.length)
     })
     return () => { active = false }
   }, [filterYear, filterKategori])
@@ -93,23 +104,33 @@ export default function KegiatanDashboardPage() {
 
   return (
     <DashLayout>
-      <div className="space-y-4">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">Kegiatan</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">Kegiatan &amp; Agenda</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
               {total > 0
-                ? `${total} kegiatan${hasFilter ? " (difilter)" : ""}`
-                : "Belum ada kegiatan"}
+                ? `${total} agenda umum (pengajian, kerja bakti, sosial, dll)${hasFilter ? " · difilter" : ""}`
+                : "Kelola agenda umum RISMA (pengajian, kerja bakti, maulid, dll)"}
             </p>
           </div>
-          <Button size="sm" asChild>
-            <Link href="/dashboard/kegiatan/input"><Plus className="size-3.5 mr-1.5" />Tambah kegiatan</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/kegiatan"
+              target="_blank"
+              className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Halaman Publik
+              <ArrowUpRight className="size-3.5" />
+            </Link>
+            <Button size="sm" asChild className="h-8 gap-1.5 text-xs">
+              <Link href="/dashboard/kegiatan/input"><Plus className="size-3.5" />Tambah agenda</Link>
+            </Button>
+          </div>
         </div>
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-2 mb-6">
+        <div className="flex flex-wrap items-center gap-2">
           <Filter className="size-4 text-muted-foreground shrink-0" />
           <button
             onClick={() => { setFilterYear(undefined); setFilterKategori(undefined) }}
@@ -150,7 +171,7 @@ export default function KegiatanDashboardPage() {
         </div>
 
         {/* Table */}
-        <div className="overflow-hidden">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           {/* Mobile View */}
           <div className="divide-y divide-border sm:hidden">
             {sortedData.length === 0 ? (

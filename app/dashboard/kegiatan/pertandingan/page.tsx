@@ -100,20 +100,20 @@ export default function PertandinganPage() {
 
   return (
     <DashLayout>
-      <div className="space-y-4">
+      <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">Pertandingan</h1>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              {total > 0 ? `${total} pertandingan` : "Kelola jadwal pertandingan"}
+              {total > 0 ? `${total} pertandingan` : "Kelola jadwal pertandingan & skor live"}
             </p>
           </div>
-          <Button size="sm" asChild>
-            <Link href="/dashboard/kegiatan/pertandingan/input"><Plus className="size-3.5 mr-1.5" />Tambah pertandingan</Link>
+          <Button size="sm" asChild className="h-8 gap-1.5 text-xs">
+            <Link href="/dashboard/kegiatan/pertandingan/input"><Plus className="size-3.5" />Tambah pertandingan</Link>
           </Button>
         </div>
 
-        <div className="overflow-hidden">
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">

@@ -4,8 +4,12 @@ import * as React from "react"
 import {
   Activity,
   Building2,
+  CalendarDays,
+  Flag,
   Ghost,
   Grid2X2,
+  Images,
+  MoonStar,
   Newspaper,
   QrCode,
   Settings,
@@ -27,7 +31,7 @@ import { useAuth } from "@/context/AuthProvider"
 import Image from "next/image"
 import Link from "next/link"
 
-const mainMenu: NavMainItem[] = [
+const overviewMenu: NavMainItem[] = [
   {
     title: "Ringkasan",
     url: "/dashboard",
@@ -38,22 +42,13 @@ const mainMenu: NavMainItem[] = [
     url: "/dashboard/health",
     icon: Activity,
   },
-  {
-    title: "Haul Massal",
-    url: "/dashboard/haul/data",
-    icon: Ghost,
-    isActive: true,
-    items: [
-      { title: "Pesanan Mandiri", url: "/dashboard/haul/pesanan" },
-      { title: "Input Arwah", url: "/dashboard/haul/input" },
-      { title: "Arsip Data", url: "/dashboard/haul/data" },
-    ],
-  },
+]
+
+const dataMenu: NavMainItem[] = [
   {
     title: "Organisasi",
     url: "/dashboard/organisasi/profil",
     icon: Building2,
-    isActive: true,
     items: [
       { title: "Profil & Visi Misi", url: "/dashboard/organisasi/profil" },
       { title: "Struktur Pengurus", url: "/dashboard/organisasi/pengurus" },
@@ -63,7 +58,6 @@ const mainMenu: NavMainItem[] = [
     title: "Data RISMA",
     url: "/dashboard/data-risma",
     icon: Users,
-    isActive: true,
     items: [
       { title: "Anggota", url: "/dashboard/data-risma" },
       { title: "Buat Undangan", url: "/dashboard/data-risma/undangan" },
@@ -71,29 +65,54 @@ const mainMenu: NavMainItem[] = [
       { title: "Buat Pawartos", url: "/dashboard/data-risma/pawartos" },
     ],
   },
+]
+
+const kegiatanMenu: NavMainItem[] = [
   {
-    title: "Konten",
-    url: "/dashboard/konten/artikel",
-    icon: Newspaper,
-    isActive: true,
+    title: "Haul Massal",
+    url: "/dashboard/haul/data",
+    icon: Ghost,
     items: [
-      { title: "Berita & Artikel", url: "/dashboard/konten/artikel" },
-      { title: "Galeri Dokumentasi", url: "/dashboard/konten/galeri" },
+      { title: "Pesanan Mandiri", url: "/dashboard/haul/pesanan" },
+      { title: "Input Arwah", url: "/dashboard/haul/input" },
+      { title: "Arsip Data", url: "/dashboard/haul/data" },
     ],
   },
   {
-    title: "Kegiatan",
-    url: "/dashboard/kegiatan",
-    icon: Activity,
-    isActive: true,
+    title: "Ramadhan",
+    url: "/dashboard/ramadhan",
+    icon: MoonStar,
+  },
+  {
+    title: "Kemerdekaan",
+    url: "/dashboard/kemerdekaan",
+    icon: Flag,
     items: [
-      { title: "Daftar Kegiatan", url: "/dashboard/kegiatan" },
-      { title: "Input Kegiatan", url: "/dashboard/kegiatan/input" },
-      { title: "Kategori", url: "/dashboard/kegiatan/kategori" },
-      { title: "Lomba", url: "/dashboard/kegiatan/lomba" },
+      { title: "PJ & Daftar Lomba", url: "/dashboard/kemerdekaan" },
       { title: "Pertandingan", url: "/dashboard/kegiatan/pertandingan" },
     ],
   },
+  {
+    title: "Kegiatan Umum",
+    url: "/dashboard/kegiatan",
+    icon: CalendarDays,
+  },
+]
+
+const publikasiMenu: NavMainItem[] = [
+  {
+    title: "Berita & Artikel",
+    url: "/dashboard/konten/artikel",
+    icon: Newspaper,
+  },
+  {
+    title: "Galeri Dokumentasi",
+    url: "/dashboard/konten/galeri",
+    icon: Images,
+  },
+]
+
+const toolsMenu: NavMainItem[] = [
   {
     title: "QR Generator",
     url: "/dashboard/tools/qrcode",
@@ -160,7 +179,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent className="px-0">
-        <NavMain label="Menu" items={mainMenu} />
+        <NavMain label="Utama" items={overviewMenu} />
+        <NavMain label="Data" items={dataMenu} />
+        <NavMain label="Kegiatan" items={kegiatanMenu} />
+        <NavMain label="Publikasi" items={publikasiMenu} />
+        <NavMain label="Tools" items={toolsMenu} />
         <NavMain label="Manage" items={manageMenu} />
       </SidebarContent>
       <SidebarFooter className="p-2">

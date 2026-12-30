@@ -3,6 +3,7 @@ import {
   getKategoriAll,
   getLombaById,
   getPertandinganByLombaId,
+  getSponsorsByProgramYear,
   getSponsorsByYearKategori,
 } from "@/lib/supabase/queries-server"
 import { kategoriYearSegment } from "@/lib/slug"
@@ -66,16 +67,21 @@ export default async function LombaDetailPage({ params }: PageProps) {
   if (!Number.isFinite(lombaId)) notFound()
 
   const lomba = await getLombaById(lombaId)
-  if (!lomba || !lomba.kegiatan) notFound()
+  if (!lomba) notFound()
 
+  const lombaYear = lomba.year ?? lomba.kegiatan?.year ?? new Date().getFullYear()
   const [pertandingan, sponsors, kategoriList] = await Promise.all([
     lomba.has_pertandingan ? getPertandinganByLombaId(lombaId) : Promise.resolve([]),
-    getSponsorsByYearKategori(lomba.kegiatan.year, lomba.kegiatan.kategori_id),
+    lomba.kegiatan?.kategori_id
+      ? getSponsorsByYearKategori(lombaYear, lomba.kegiatan.kategori_id)
+      : getSponsorsByProgramYear("kemerdekaan", lombaYear),
     getKategoriAll(),
   ])
-  const sponsorKategori = kategoriList.find((k) => k.id === lomba.kegiatan?.kategori_id)
+  const sponsorKategori = lomba.kegiatan?.kategori_id
+    ? kategoriList.find((k) => k.id === lomba.kegiatan?.kategori_id)
+    : undefined
   const sponsorSegment = sponsorKategori
-    ? kategoriYearSegment(sponsorKategori.name, lomba.kegiatan.year)
+    ? kategoriYearSegment(sponsorKategori.name, lombaYear)
     : null
 
   const getMatchTime = (p: (typeof pertandingan)[number]) =>
@@ -211,11 +217,11 @@ export default async function LombaDetailPage({ params }: PageProps) {
         {/* Back Breadcrumb */}
         <FadeIn className="mb-6">
           <Link
-            href={`/kegiatan?year=${lomba.kegiatan.year}`}
+            href={`/kemerdekaan?year=${lombaYear}`}
             className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
           >
             <ChevronLeft className="size-3.5" />
-            Kembali ke Kegiatan {lomba.kegiatan.year}
+            Kembali ke Semarak Kemerdekaan {lombaYear}
           </Link>
         </FadeIn>
 
@@ -224,7 +230,7 @@ export default async function LombaDetailPage({ params }: PageProps) {
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
               <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-primary">
-                {lomba.kegiatan.title}
+                {lomba.kegiatan?.title ?? `Semarak Kemerdekaan ${lombaYear}`}
               </p>
               <h1 className="text-3xl font-extrabold tracking-tight text-foreground md:text-4xl">
                 {lomba.nama}

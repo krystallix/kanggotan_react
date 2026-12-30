@@ -178,9 +178,15 @@ export default function ManageSettingsPage() {
     }
     setSavingPassword(true)
     try {
-      const supabase = createClient()
-      const { error } = await supabase.auth.updateUser({ password: newPassword })
-      if (error) throw error
+      const res = await fetch("/api/dashboard/account/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: newPassword }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal mengubah kata sandi")
+      }
       setNewPassword("")
       setConfirmPassword("")
       toast.success("Kata sandi berhasil diperbarui")

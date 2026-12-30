@@ -189,10 +189,27 @@ export async function PATCH(request: Request) {
       role?: string
       full_name?: string
       is_active?: boolean
+      password?: string
     }
 
     if (!body.id) {
       return NextResponse.json({ error: "User ID wajib diisi" }, { status: 400 })
+    }
+
+    if (typeof body.password === "string" && body.password.length > 0) {
+      if (body.password.length < 8) {
+        return NextResponse.json(
+          { error: "Kata sandi minimal 8 karakter" },
+          { status: 400 }
+        )
+      }
+      const { error: pwErr } = await check.admin.auth.admin.updateUserById(
+        body.id,
+        { password: body.password }
+      )
+      if (pwErr) {
+        return NextResponse.json({ error: pwErr.message }, { status: 400 })
+      }
     }
 
     const updates: Record<string, unknown> = {}
@@ -200,14 +217,16 @@ export async function PATCH(request: Request) {
     if (body.full_name !== undefined) updates.full_name = body.full_name.trim()
     if (body.is_active !== undefined) updates.is_active = body.is_active
 
-    const { error } = await check.admin
-      .schema("db_kanggotan2")
-      .from("user_roles")
-      .update(updates)
-      .eq("user_id", body.id)
+    if (Object.keys(updates).length > 0) {
+      const { error } = await check.admin
+        .schema("db_kanggotan2")
+        .from("user_roles")
+        .update(updates)
+        .eq("user_id", body.id)
 
-    if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 })
+      if (error) {
+        return NextResponse.json({ error: error.message }, { status: 400 })
+      }
     }
 
     return NextResponse.json({ success: true })

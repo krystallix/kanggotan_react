@@ -54,12 +54,16 @@ import {
   MessageCircle,
   QrCode,
   RefreshCw,
+  ScanLine,
   Search,
   Settings,
   SlidersHorizontal,
   X,
   XCircle,
 } from "lucide-react"
+import QrScannerDialog, {
+  extractHaulOrderCode,
+} from "@/components/dashboard/qr-scanner-dialog"
 
 type OrderStats = {
   totalOrders: number
@@ -135,6 +139,7 @@ export default function HaulPesananClient() {
   const [confirmingCash, setConfirmingCash] = useState(false)
   const [checkingCode, setCheckingCode] = useState<string | null>(null)
   const [cancellingCode, setCancellingCode] = useState<string | null>(null)
+  const [scannerOpen, setScannerOpen] = useState(false)
 
   // Super Admin Settings Dialog
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -220,6 +225,67 @@ export default function HaulPesananClient() {
       clearTimeout(timer)
     }
   }, [fetchOrders])
+
+  const handleQrDetected = useCallback(
+    async (rawValue: string) => {
+      setScannerOpen(false)
+      const orderCode = extractHaulOrderCode(rawValue)
+      if (!orderCode) {
+        toast.error("QR tidak dikenali sebagai kode pesanan Haul Massal.")
+        return
+      }
+
+      setSearch(orderCode)
+      setTab("all")
+
+      // Cari dulu di daftar yang sedang tampil
+      let found = orders.find(
+        (o) => o.order_code.toUpperCase() === orderCode.toUpperCase()
+      )
+
+      // Jika belum ada di list saat ini (karena filter/tab), ambil dari server
+      if (!found) {
+        try {
+          const res = await fetch(
+            `/api/dashboard/haul/orders?year=${encodeURIComponent(String(year))}&q=${encodeURIComponent(orderCode)}`,
+            { cache: "no-store" }
+          )
+          const json = (await res.json()) as { orders?: HaulOrder[] }
+          if (res.ok && Array.isArray(json.orders)) {
+            found = json.orders.find(
+              (o) => o.order_code.toUpperCase() === orderCode.toUpperCase()
+            )
+          }
+        } catch {
+          // Ditangani di bawah jika tetap tidak ditemukan
+        }
+      }
+
+      if (!found) {
+        toast.error(
+          `Pesanan ${orderCode} tidak ditemukan pada periode ${year} H.`
+        )
+        return
+      }
+
+      if (
+        found.payment_method === "cash_panitia" &&
+        (found.payment_status === "pending" ||
+          found.payment_status === "expired")
+      ) {
+        toast.success(`Pesanan ${found.order_code} ditemukan — siap konfirmasi tunai.`)
+        setConfirmCashOrder(found)
+      } else {
+        toast.info(
+          found.payment_status === "paid"
+            ? `Pesanan ${found.order_code} sudah berstatus LUNAS.`
+            : `Pesanan ${found.order_code} ditemukan.`
+        )
+        setDetailOrder(found)
+      }
+    },
+    [orders, year]
+  )
 
   const openSettingsModal = () => {
     setSettingsForm({
@@ -436,6 +502,16 @@ export default function HaulPesananClient() {
                 ))}
               </SelectContent>
             </Select>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setScannerOpen(true)}
+              className="h-8 gap-1.5 text-xs"
+            >
+              <ScanLine className="size-3.5" />
+              Scan QR
+            </Button>
 
             <Button
               variant="outline"
@@ -976,6 +1052,13 @@ export default function HaulPesananClient() {
             )}
           </DialogContent>
         </Dialog>
+
+        {/* Modal Scanner QR Kartu Booking */}
+        <QrScannerDialog
+          open={scannerOpen}
+          onOpenChange={setScannerOpen}
+          onDetected={(raw) => void handleQrDetected(raw)}
+        />
 
         {/* Modal Pengaturan Haul — KHUSUS SUPER ADMIN */}
         {canManageSettings && (

@@ -28,6 +28,8 @@ const LABEL_MAP: Record<string, string> = {
   artikel: "Berita & Artikel",
   galeri: "Galeri",
   kegiatan: "Kegiatan",
+  kemerdekaan: "Semarak Kemerdekaan",
+  ramadhan: "Ramadhan",
   kategori: "Kategori",
   lomba: "Lomba",
   pertandingan: "Pertandingan",
