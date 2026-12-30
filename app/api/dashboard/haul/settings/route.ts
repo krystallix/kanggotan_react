@@ -8,6 +8,7 @@ import {
 } from "@/lib/haul/server"
 import {
   formatHijriYear,
+  getCurrentHijriYear,
   haulSettingsUpdateSchema,
   normalizeToHijriYear,
   normalizeWhatsapp,
@@ -57,8 +58,30 @@ export async function PUT(request: NextRequest) {
     }
 
     const v = parsed.data
+    const currentHijri = getCurrentHijriYear()
+
+    // Pendaftaran mandiri hanya boleh dibuka untuk tahun berjalan / terbaru (tidak boleh tahun lalu)
+    if (v.is_open && v.hijri_year < currentHijri) {
+      return NextResponse.json(
+        {
+          error: `Pendaftaran mandiri tidak dapat dibuka untuk tahun lalu (${formatHijriYear(v.hijri_year)}). Hanya berlaku untuk ${formatHijriYear(currentHijri)} atau terbaru.`,
+        },
+        { status: 400 }
+      )
+    }
+
     const normalizedWa =
       normalizeWhatsapp(v.panitia_whatsapp) || v.panitia_whatsapp.replace(/\D/g, "")
+
+    // Pastikan maksimal hanya 1 tahun yang berstatus is_open = true di seluruh database
+    if (v.is_open) {
+      await auth.admin
+        .schema("db_kanggotan2")
+        .from("haul_settings")
+        .update({ is_open: false })
+        .neq("hijri_year", v.hijri_year)
+        .eq("is_open", true)
+    }
 
     const payload = {
       hijri_year: v.hijri_year,

@@ -94,67 +94,72 @@ export async function requireSuperAdminUser() {
 }
 
 export async function getActiveHaulHijriYear(): Promise<number> {
-  const fallback = getCurrentHijriYear()
-  try {
-    const admin = getAdminSupabase()
-    const { data: openRow } = await admin
-      .schema("db_kanggotan2")
-      .from("haul_settings")
-      .select("hijri_year")
-      .eq("is_open", true)
-      .order("hijri_year", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (openRow?.hijri_year) {
-      return Number(openRow.hijri_year)
-    }
-
-    const { data: latestRow } = await admin
-      .schema("db_kanggotan2")
-      .from("haul_settings")
-      .select("hijri_year")
-      .order("hijri_year", { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (latestRow?.hijri_year) {
-      return Math.max(Number(latestRow.hijri_year), fallback)
-    }
-  } catch {
-    // Fallback ke tahun Hijriah saat ini
-  }
-  return fallback
+  // Selalu gunakan tahun Hijriah berjalan (tidak pernah melompat ke tahun depan sebelum waktunya)
+  return getCurrentHijriYear()
 }
 
 export async function getAvailableHaulHijriYears(): Promise<number[]> {
   const currentHijri = getCurrentHijriYear()
-  let maxHijri = currentHijri
+  const yearSet = new Set<number>([currentHijri])
 
   try {
     const admin = getAdminSupabase()
-    const { data } = await admin
-      .schema("db_kanggotan2")
-      .from("haul_settings")
-      .select("hijri_year")
-      .order("hijri_year", { ascending: false })
-      .limit(50)
+    const [sendersMinRes, ordersRes, settingsRes] = await Promise.all([
+      admin
+        .schema("db_kanggotan2")
+        .from("senders")
+        .select("hijri_year")
+        .lte("hijri_year", currentHijri)
+        .order("hijri_year", { ascending: true })
+        .limit(1)
+        .maybeSingle(),
+      admin
+        .schema("db_kanggotan2")
+        .from("haul_orders")
+        .select("hijri_year")
+        .lte("hijri_year", currentHijri)
+        .limit(1000),
+      admin
+        .schema("db_kanggotan2")
+        .from("haul_settings")
+        .select("hijri_year")
+        .lte("hijri_year", currentHijri)
+        .limit(50),
+    ])
 
-    for (const row of data || []) {
+    // Jika ada arsip senders lama, tampilkan rentang dari tahun data terlama hingga tahun berjalan
+    const minSenderYear = Number(sendersMinRes.data?.hijri_year)
+    if (
+      Number.isInteger(minSenderYear) &&
+      minSenderYear >= 1400 &&
+      minSenderYear <= currentHijri
+    ) {
+      for (let y = minSenderYear; y <= currentHijri; y++) {
+        yearSet.add(y)
+      }
+    }
+
+    for (const row of ordersRes.data || []) {
       const y = Number(row.hijri_year)
-      if (Number.isInteger(y) && y > maxHijri) {
-        maxHijri = y
+      if (Number.isInteger(y) && y >= 1400 && y <= currentHijri) {
+        yearSet.add(y)
+      }
+    }
+
+    for (const row of settingsRes.data || []) {
+      const y = Number(row.hijri_year)
+      if (Number.isInteger(y) && y >= 1400 && y <= currentHijri) {
+        yearSet.add(y)
       }
     }
   } catch {
-    // Gunakan range standar jika query gagal
+    // Fallback minimal: tahun Hijriah berjalan hingga MIN_HAUL_HIJRI_YEAR
+    for (let y = currentHijri; y >= MIN_HAUL_HIJRI_YEAR; y--) {
+      yearSet.add(y)
+    }
   }
 
-  const years: number[] = []
-  for (let y = maxHijri; y >= MIN_HAUL_HIJRI_YEAR; y--) {
-    years.push(y)
-  }
-  return years
+  return Array.from(yearSet).sort((a, b) => b - a)
 }
 
 export async function getHaulSettingsForYear(

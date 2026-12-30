@@ -117,9 +117,9 @@ function jakartaDatetimeLocalToIso(localValue: string): string | null {
 export default function HaulPesananClient() {
   const { isSuperAdmin: authIsSuperAdmin } = useAuth()
   const currentHijriYear = getCurrentHijriYear()
-  const years = Array.from({ length: 5 }, (_, i) => currentHijriYear + 2 - i)
 
   const [year, setYear] = useState(currentHijriYear)
+  const [availableYears, setAvailableYears] = useState<number[]>([currentHijriYear])
   const [tab, setTab] = useState<TabKey>("all")
   const [search, setSearch] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -158,6 +158,7 @@ export default function HaulPesananClient() {
   })
 
   const canManageSettings = authIsSuperAdmin || serverSuperAdmin
+  const isPastYear = year < currentHijriYear
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 250)
@@ -192,6 +193,7 @@ export default function HaulPesananClient() {
         orders?: HaulOrder[]
         stats?: OrderStats
         settings?: HaulSettings
+        availableYears?: number[]
         dbMissing?: boolean
         isSuperAdmin?: boolean
         error?: string
@@ -204,6 +206,9 @@ export default function HaulPesananClient() {
       setOrders(json.orders || [])
       if (json.stats) setStats(json.stats)
       if (json.settings) setSettings(json.settings)
+      if (Array.isArray(json.availableYears) && json.availableYears.length > 0) {
+        setAvailableYears(json.availableYears)
+      }
       setDbMissing(Boolean(json.dbMissing))
       setServerSuperAdmin(Boolean(json.isSuperAdmin))
     } catch (err) {
@@ -463,12 +468,18 @@ export default function HaulPesananClient() {
               <span
                 className={cn(
                   "inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
-                  settings.is_open
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-secondary text-muted-foreground"
+                  isPastYear
+                    ? "bg-secondary text-muted-foreground"
+                    : settings.is_open
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-secondary text-muted-foreground"
                 )}
               >
-                {settings.is_open ? "Pendaftaran Dibuka" : "Pendaftaran Ditutup"}
+                {isPastYear
+                  ? "Arsip Tahun Lalu"
+                  : settings.is_open
+                    ? "Pendaftaran Dibuka"
+                    : "Pendaftaran Ditutup"}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -495,7 +506,7 @@ export default function HaulPesananClient() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {years.map((y) => (
+                {availableYears.map((y) => (
                   <SelectItem key={y} value={String(y)}>
                     {y} H
                   </SelectItem>
@@ -524,17 +535,19 @@ export default function HaulPesananClient() {
               Muat Ulang
             </Button>
 
-            <Link
-              href="/haul-massal/daftar"
-              target="_blank"
-              className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              Form Warga
-              <ArrowUpRight className="size-3.5" />
-            </Link>
+            {!isPastYear && (
+              <Link
+                href="/haul-massal/daftar"
+                target="_blank"
+                className="inline-flex h-8 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                Form Warga
+                <ArrowUpRight className="size-3.5" />
+              </Link>
+            )}
 
-            {/* Hanya tampil untuk Super Admin */}
-            {canManageSettings && (
+            {/* Hanya tampil untuk Super Admin pada tahun berjalan/terbaru */}
+            {canManageSettings && !isPastYear && (
               <Button
                 size="sm"
                 onClick={openSettingsModal}

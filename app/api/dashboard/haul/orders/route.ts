@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import {
   getActiveHaulHijriYear,
+  getAvailableHaulHijriYears,
   getHaulSettingsForYear,
   requireDashboardUser,
 } from "@/lib/haul/server"
@@ -36,8 +37,12 @@ export async function GET(request: NextRequest) {
       .eq("payment_status", "pending")
       .lte("expires_at", new Date().toISOString())
 
-    const [{ data: ordersData, error: ordersErr }, { settings, fromDb }, countsRes] =
-      await Promise.all([
+    const [
+      { data: ordersData, error: ordersErr },
+      { settings, fromDb },
+      countsRes,
+      availableYears,
+    ] = await Promise.all([
         auth.admin
           .schema("db_kanggotan2")
           .from("haul_orders")
@@ -49,6 +54,7 @@ export async function GET(request: NextRequest) {
         auth.admin.rpc("get_haul_counts_by_hijri_year", {
           p_hijri_year: hijriYear,
         }),
+        getAvailableHaulHijriYears(),
       ])
 
     if (ordersErr) {
@@ -163,6 +169,7 @@ export async function GET(request: NextRequest) {
       stats,
       settings,
       fromDb,
+      availableYears,
       isSuperAdmin: auth.isSuperAdmin,
     })
   } catch (err) {

@@ -78,8 +78,11 @@ export default async function RamadhanPublicPage({ searchParams }: PageProps) {
   const params = await searchParams
   const edisiList = await getRamadhanEdisiPublished()
   const currentHijri = getCurrentHijriYear()
+  const visibleEdisi = edisiList.filter((e) => e.hijri_year <= currentHijri)
   const availableYears =
-    edisiList.length > 0 ? edisiList.map((e) => e.hijri_year) : [currentHijri]
+    visibleEdisi.length > 0
+      ? visibleEdisi.map((e) => e.hijri_year)
+      : [currentHijri]
 
   const rawYear =
     typeof params.hijri === "string"
