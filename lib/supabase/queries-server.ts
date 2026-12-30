@@ -111,6 +111,45 @@ export const getKategoriAll = cache(async (): Promise<KegiatanKategori[]> => {
   return data || []
 })
 
+export type KegiatanPublishedIndexRow = {
+  year: number
+  kategori_id: number
+  kategori_name: string
+  kategori_sort_order: number
+}
+
+export const getKegiatanPublishedIndex = cache(
+  async (): Promise<KegiatanPublishedIndexRow[]> => {
+    const supabase = createPublicClient()
+
+    const { data, error } = await supabase
+      .schema('db_kanggotan2')
+      .from('kegiatan')
+      .select('year, kategori_id, kegiatan_kategori!inner(name, sort_order)')
+      .eq('is_published', true)
+      .order('year', { ascending: false })
+
+    if (error) {
+      console.error('Error fetching kegiatan published index:', error)
+      return []
+    }
+
+    return (data || []).map((row) => {
+      const r = row as unknown as {
+        year: number
+        kategori_id: number
+        kegiatan_kategori: { name: string; sort_order: number }
+      }
+      return {
+        year: r.year,
+        kategori_id: r.kategori_id,
+        kategori_name: r.kegiatan_kategori.name,
+        kategori_sort_order: r.kegiatan_kategori.sort_order ?? 0,
+      }
+    })
+  }
+)
+
 export async function getKegiatanByYear(
   year: number,
   kategoriId?: number

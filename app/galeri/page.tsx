@@ -1,9 +1,17 @@
 import type { Metadata } from "next"
 import Layout from "@/components/layout/home-layout"
-import Link from "next/link"
-import { ArrowRight, CalendarDays, Images } from "lucide-react"
-import { FadeIn, StaggerChildren, StaggerItem } from "@/components/motion"
+import { FadeIn } from "@/components/motion"
 import { getGaleriPublished } from "@/lib/supabase/queries-server"
+import {
+  extractGoogleDriveFolderId,
+  getGoogleDriveFolderViewUrl,
+  resolveGalleryImageUrl,
+} from "@/lib/google-drive"
+import { getGoogleDriveFolderImages } from "@/lib/google-drive-server"
+import {
+  GaleriClient,
+  type ResolvedGaleriEntry,
+} from "@/components/galeri/galeri-client"
 import { SITE_URL } from "@/lib/site"
 
 export const revalidate = 120
@@ -17,6 +25,40 @@ export const metadata: Metadata = {
 export default async function GaleriPage() {
   const galeriList = await getGaleriPublished()
 
+  const resolvedItems: ResolvedGaleriEntry[] = await Promise.all(
+    galeriList.map(async (item) => {
+      const folderId = extractGoogleDriveFolderId(item.image_url)
+      if (folderId) {
+        const { files } = await getGoogleDriveFolderImages(folderId)
+        return {
+          id: item.id,
+          judul: item.judul,
+          deskripsi: item.deskripsi,
+          kategori: item.kategori,
+          tanggal: item.tanggal,
+          kind: "drive-album",
+          coverUrl: files[0]?.thumbUrl ?? null,
+          fullUrl: files[0]?.fullUrl ?? null,
+          driveFolderUrl: getGoogleDriveFolderViewUrl(folderId),
+          photos: files,
+        }
+      }
+
+      return {
+        id: item.id,
+        judul: item.judul,
+        deskripsi: item.deskripsi,
+        kategori: item.kategori,
+        tanggal: item.tanggal,
+        kind: "photo",
+        coverUrl: resolveGalleryImageUrl(item.image_url, 1000),
+        fullUrl: resolveGalleryImageUrl(item.image_url, 2000),
+        driveFolderUrl: null,
+        photos: [],
+      }
+    })
+  )
+
   return (
     <Layout>
       <div className="py-12 sm:py-16">
@@ -29,67 +71,7 @@ export default async function GaleriPage() {
           </p>
         </FadeIn>
 
-        {galeriList.length === 0 ? (
-          <FadeIn>
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-6 py-16 text-center">
-              <Images className="mb-3 size-10 text-muted-foreground/45" />
-              <h2 className="text-lg font-bold text-foreground">
-                Belum ada dokumentasi foto
-              </h2>
-              <p className="mt-1.5 max-w-md text-sm text-muted-foreground">
-                Foto kegiatan RISMA akan ditampilkan di sini setelah diunggah oleh pengurus melalui dashboard.
-              </p>
-              <Link
-                href="/kegiatan"
-                className="mt-6 inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                Lihat agenda kegiatan <ArrowRight className="size-4" />
-              </Link>
-            </div>
-          </FadeIn>
-        ) : (
-          <StaggerChildren stagger={0.05} className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {galeriList.map((item) => (
-              <StaggerItem key={item.id}>
-                <figure className="group overflow-hidden rounded-xl border border-border bg-card">
-                  <div className="aspect-[4/3] w-full overflow-hidden bg-secondary">
-                    <img
-                      src={item.image_url}
-                      alt={item.judul}
-                      loading="lazy"
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <figcaption className="p-4">
-                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                      {item.kategori && (
-                        <span className="rounded bg-secondary px-2 py-0.5 font-medium text-primary">
-                          {item.kategori}
-                        </span>
-                      )}
-                      {item.tanggal && (
-                        <span className="inline-flex items-center gap-1 font-mono tabular-nums">
-                          <CalendarDays className="size-3" />
-                          {new Date(item.tanggal + "T00:00:00").toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-sm font-bold text-foreground">{item.judul}</h2>
-                    {item.deskripsi && (
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                        {item.deskripsi}
-                      </p>
-                    )}
-                  </figcaption>
-                </figure>
-              </StaggerItem>
-            ))}
-          </StaggerChildren>
-        )}
+        <GaleriClient items={resolvedItems} />
       </div>
     </Layout>
   )

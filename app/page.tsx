@@ -25,10 +25,20 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import {
+  getGaleriPublished,
   getKategoriAll,
   getKegiatanTerbaru,
   getOrganisasiProfil,
 } from "@/lib/supabase/queries-server"
+import {
+  extractGoogleDriveFolderId,
+  resolveGalleryImageUrl,
+} from "@/lib/google-drive"
+import { getGoogleDriveFolderImages } from "@/lib/google-drive-server"
+import {
+  GaleriMarqueeSection,
+  type MarqueePhoto,
+} from "@/components/galeri/galeri-marquee-section"
 import { FadeIn, StaggerChildren, StaggerItem } from "@/components/motion"
 import { SITE_NAME, SITE_DESCRIPTION, SITE_URL } from "@/lib/site"
 import { sanitizeUrl } from "@/lib/utils"
@@ -67,12 +77,44 @@ export const metadata: Metadata = {
   },
 }
 
+function shuffleArray<T>(items: T[]): T[] {
+  const arr = [...items]
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[arr[i], arr[j]] = [arr[j], arr[i]]
+  }
+  return arr
+}
+
 export default async function Page() {
-  const [kategoriList, agendaTerbaru, profil] = await Promise.all([
+  const [kategoriList, agendaTerbaru, profil, galeriList] = await Promise.all([
     getKategoriAll(),
     getKegiatanTerbaru(4),
     getOrganisasiProfil(),
+    getGaleriPublished(),
   ])
+
+  const marqueePhotoGroups = await Promise.all(
+    galeriList.map(async (item): Promise<MarqueePhoto[]> => {
+      const folderId = extractGoogleDriveFolderId(item.image_url)
+      if (folderId) {
+        const { files } = await getGoogleDriveFolderImages(folderId)
+        return files.map((f) => ({
+          id: `drive-${item.id}-${f.id}`,
+          title: item.judul,
+          src: f.thumbUrl,
+        }))
+      }
+      return [
+        {
+          id: `photo-${item.id}`,
+          title: item.judul,
+          src: resolveGalleryImageUrl(item.image_url, 800),
+        },
+      ]
+    })
+  )
+  const marqueePhotos = shuffleArray(marqueePhotoGroups.flat()).slice(0, 16)
 
   const waHref = `https://wa.me/${profil.whatsapp_number.replace(/[^\d]/g, "")}`
   const igHref = sanitizeUrl(profil.instagram_url) ?? "https://instagram.com/rismakanggotanlor"
@@ -421,6 +463,9 @@ export default async function Page() {
             </div>
           </section>
         )}
+
+        {/* 4.5. Dokumentasi Kegiatan (Infinite Slider Horizontal) */}
+        <GaleriMarqueeSection photos={marqueePhotos} />
 
         {/* 5. Tentang Kami & Sekretariat */}
         <section className="border-t border-border bg-secondary/50">

@@ -30,7 +30,33 @@ import {
 } from "@/lib/supabase/queries-client"
 import type { GaleriFormValues, GaleriItem } from "@/types/organisasi"
 import { toast } from "sonner"
-import { AlertCircle, Images, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react"
+import {
+  AlertCircle,
+  CheckCircle2,
+  FolderOpen,
+  Images,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+  Upload,
+} from "lucide-react"
+import {
+  isGoogleDriveFileUrl,
+  isGoogleDriveFolderUrl,
+  resolveGalleryImageUrl,
+} from "@/lib/google-drive"
+
+type DrivePreviewState =
+  | { status: "idle"; url?: string }
+  | { status: "loading"; url: string }
+  | {
+      status: "ok"
+      url: string
+      total: number
+      preview: Array<{ id: string; name: string; thumbUrl: string }>
+    }
+  | { status: "error"; url: string; message: string }
 
 const EMPTY_FORM: GaleriFormValues = {
   judul: "",
@@ -50,6 +76,64 @@ export default function GaleriDashboardPage() {
   const [uploading, setUploading] = useState(false)
   const [editItem, setEditItem] = useState<GaleriItem | null>(null)
   const [form, setForm] = useState<GaleriFormValues>(EMPTY_FORM)
+  const [drivePreview, setDrivePreview] = useState<DrivePreviewState>({
+    status: "idle",
+  })
+
+  useEffect(() => {
+    const url = form.image_url.trim()
+    if (!open || !isGoogleDriveFolderUrl(url)) {
+      return
+    }
+
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      setDrivePreview({ status: "loading", url })
+      try {
+        const res = await fetch(
+          `/api/dashboard/galeri/drive-preview?url=${encodeURIComponent(url)}`
+        )
+        const data = await res.json()
+        if (cancelled) return
+        if (!res.ok) {
+          setDrivePreview({
+            status: "error",
+            url,
+            message:
+              data.error ||
+              "Folder tidak dapat dibaca. Pastikan akses diset 'Siapa saja yang memiliki link'.",
+          })
+          return
+        }
+        setDrivePreview({
+          status: "ok",
+          url,
+          total: Number(data.total ?? 0),
+          preview: Array.isArray(data.preview) ? data.preview : [],
+        })
+      } catch {
+        if (!cancelled) {
+          setDrivePreview({
+            status: "error",
+            url,
+            message: "Gagal memeriksa folder Google Drive.",
+          })
+        }
+      }
+    }, 450)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [form.image_url, open])
+
+  const activeDrivePreview: DrivePreviewState =
+    open &&
+    isGoogleDriveFolderUrl(form.image_url) &&
+    drivePreview.url === form.image_url.trim()
+      ? drivePreview
+      : { status: "idle" }
 
   const refresh = async () => {
     try {
@@ -214,62 +298,83 @@ export default function GaleriDashboardPage() {
                   </TableCell>
                 </TableRow>
               ) : (
-                list.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="py-2">
-                      <img
-                        src={item.image_url}
-                        alt={item.judul}
-                        className="size-10 rounded-md border border-border object-cover"
-                      />
-                    </TableCell>
-                    <TableCell className="py-2">
-                      <p className="text-sm font-medium text-foreground">{item.judul}</p>
-                      {item.deskripsi && (
-                        <p className="line-clamp-1 text-xs text-muted-foreground">
-                          {item.deskripsi}
-                        </p>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-2 text-xs text-muted-foreground">
-                      {item.kategori || "—"}
-                    </TableCell>
-                    <TableCell className="py-2 text-sm text-muted-foreground tabular-nums">
-                      {item.tanggal || "—"}
-                    </TableCell>
-                    <TableCell className="py-2">
-                      <span
-                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          item.is_published
-                            ? "bg-primary/10 text-primary"
-                            : "bg-secondary text-muted-foreground"
-                        }`}
-                      >
-                        {item.is_published ? "Tampil" : "Draft"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="py-2 text-right">
-                      <div className="flex justify-end gap-0.5">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEdit(item)}
-                          className="size-7"
+                list.map((item) => {
+                  const isFolder = isGoogleDriveFolderUrl(item.image_url)
+                  const thumbSrc = resolveGalleryImageUrl(item.image_url, 200)
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="py-2">
+                        {isFolder ? (
+                          <div
+                            title="Album Folder Google Drive"
+                            className="flex size-10 items-center justify-center rounded-md border border-primary/25 bg-primary/10 text-primary"
+                          >
+                            <FolderOpen className="size-4" />
+                          </div>
+                        ) : (
+                          <img
+                            src={thumbSrc}
+                            alt={item.judul}
+                            referrerPolicy="no-referrer"
+                            className="size-10 rounded-md border border-border object-cover"
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="py-2">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-foreground">{item.judul}</p>
+                          {isFolder && (
+                            <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                              Album Drive
+                            </span>
+                          )}
+                        </div>
+                        {item.deskripsi && (
+                          <p className="line-clamp-1 text-xs text-muted-foreground">
+                            {item.deskripsi}
+                          </p>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-2 text-xs text-muted-foreground">
+                        {item.kategori || "—"}
+                      </TableCell>
+                      <TableCell className="py-2 text-sm text-muted-foreground tabular-nums">
+                        {item.tanggal || "—"}
+                      </TableCell>
+                      <TableCell className="py-2">
+                        <span
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            item.is_published
+                              ? "bg-primary/10 text-primary"
+                              : "bg-secondary text-muted-foreground"
+                          }`}
                         >
-                          <Pencil className="size-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDelete(item.id)}
-                          className="size-7 hover:bg-destructive/10 hover:text-destructive"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
+                          {item.is_published ? "Tampil" : "Draft"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="py-2 text-right">
+                        <div className="flex justify-end gap-0.5">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEdit(item)}
+                            className="size-7"
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(item.id)}
+                            className="size-7 hover:bg-destructive/10 hover:text-destructive"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
               )}
             </TableBody>
           </Table>
@@ -292,13 +397,15 @@ export default function GaleriDashboardPage() {
                 />
               </Field>
               <Field>
-                <FieldLabel className="text-xs">Foto (upload atau URL)</FieldLabel>
+                <FieldLabel className="text-xs">
+                  Foto atau Folder Google Drive (upload / URL)
+                </FieldLabel>
                 <div className="flex gap-2">
                   <Input
                     type="url"
                     value={form.image_url}
                     onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-                    placeholder="https://..."
+                    placeholder="https://... atau link file/folder Google Drive"
                   />
                   <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-secondary px-3 text-xs font-medium hover:bg-muted">
                     {uploading ? (
@@ -316,6 +423,60 @@ export default function GaleriDashboardPage() {
                     />
                   </label>
                 </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Mendukung upload foto, link file Google Drive, atau link folder Google Drive
+                  untuk membuat album otomatis (akses: Siapa saja yang memiliki link).
+                </p>
+
+                {isGoogleDriveFileUrl(form.image_url) && (
+                  <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-secondary/40 p-2 text-xs text-muted-foreground">
+                    <img
+                      src={resolveGalleryImageUrl(form.image_url, 200)}
+                      alt="Pratinjau Drive"
+                      referrerPolicy="no-referrer"
+                      className="size-10 rounded border border-border object-cover"
+                    />
+                    <span>Link file Google Drive terdeteksi otomatis.</span>
+                  </div>
+                )}
+
+                {activeDrivePreview.status === "loading" && (
+                  <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-border bg-secondary/40 px-3 py-2 text-xs text-muted-foreground">
+                    <Loader2 className="size-3.5 animate-spin text-primary" />
+                    <span>Memeriksa folder Google Drive...</span>
+                  </div>
+                )}
+
+                {activeDrivePreview.status === "error" && (
+                  <div className="mt-1.5 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                    <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                    <span>{activeDrivePreview.message}</span>
+                  </div>
+                )}
+
+                {activeDrivePreview.status === "ok" && (
+                  <div className="mt-1.5 space-y-2 rounded-lg border border-primary/25 bg-primary/5 p-2.5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium text-primary">
+                      <CheckCircle2 className="size-3.5 shrink-0" />
+                      <span>
+                        Album Google Drive valid • {activeDrivePreview.total} foto ditemukan
+                      </span>
+                    </div>
+                    {activeDrivePreview.preview.length > 0 && (
+                      <div className="grid grid-cols-4 gap-1.5">
+                        {activeDrivePreview.preview.map((img) => (
+                          <img
+                            key={img.id}
+                            src={img.thumbUrl}
+                            alt={img.name}
+                            referrerPolicy="no-referrer"
+                            className="aspect-square w-full rounded border border-border object-cover"
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field>

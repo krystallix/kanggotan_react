@@ -1,5 +1,8 @@
 import Layout from "@/components/layout/home-layout"
-import { getKategoriAll, getKegiatanByYear } from "@/lib/supabase/queries-server"
+import {
+  getKegiatanByYear,
+  getKegiatanPublishedIndex,
+} from "@/lib/supabase/queries-server"
 import {
   ArrowRight,
   BookHeart,
@@ -31,26 +34,50 @@ const isDedicatedProgramKategori = (name: string) =>
 
 export default async function KegiatanPage({ searchParams }: PageProps) {
   const params = await searchParams
-  const currentYear = new Date().getFullYear()
+  const publishedIndex = await getKegiatanPublishedIndex()
+
+  // Pisahkan kategori program besar (Kemerdekaan & Ramadhan) yang kini punya halaman sendiri
+  const umumIndex = publishedIndex.filter(
+    (row) => !isDedicatedProgramKategori(row.kategori_name)
+  )
+
+  // Tahun filter dirender dinamis berdasarkan data kegiatan yang benar-benar ada
+  const years = Array.from(new Set(umumIndex.map((row) => row.year))).sort(
+    (a, b) => b - a
+  )
+
   const parsedYear = Number(params.year)
   const YEAR =
-    Number.isInteger(parsedYear) && parsedYear >= 2018 && parsedYear <= currentYear + 2
+    Number.isInteger(parsedYear) && years.includes(parsedYear)
       ? parsedYear
-      : currentYear
+      : years[0]
+
+  // Kategori filter dirender berdasarkan data kegiatan yang ada di tahun terpilih
+  const kategoriMapForYear = new Map<
+    number,
+    { id: number; name: string; sort_order: number }
+  >()
+  for (const row of umumIndex) {
+    if (row.year === YEAR && !kategoriMapForYear.has(row.kategori_id)) {
+      kategoriMapForYear.set(row.kategori_id, {
+        id: row.kategori_id,
+        name: row.kategori_name,
+        sort_order: row.kategori_sort_order,
+      })
+    }
+  }
+  const kategoriList = Array.from(kategoriMapForYear.values()).sort(
+    (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, "id")
+  )
 
   const parsedKategori = Number(params.kategori)
   const KATEGORI =
-    Number.isInteger(parsedKategori) && parsedKategori > 0 ? parsedKategori : undefined
+    Number.isInteger(parsedKategori) &&
+    kategoriList.some((k) => k.id === parsedKategori)
+      ? parsedKategori
+      : undefined
 
-  const [allKategori, allKegiatan] = await Promise.all([
-    getKategoriAll(),
-    getKegiatanByYear(YEAR),
-  ])
-
-  // Pisahkan kategori program besar (Kemerdekaan & Ramadhan) yang kini punya halaman sendiri
-  const kategoriList = allKategori.filter(
-    (k) => !isDedicatedProgramKategori(k.name)
-  )
+  const allKegiatan = YEAR !== undefined ? await getKegiatanByYear(YEAR) : []
   const umumKegiatan = allKegiatan.filter(
     (k) => !isDedicatedProgramKategori(k.kategori_name)
   )
@@ -59,7 +86,8 @@ export default async function KegiatanPage({ searchParams }: PageProps) {
     ? umumKegiatan.filter((k) => k.kategori_id === KATEGORI)
     : umumKegiatan
 
-  const years = Array.from({ length: 5 }, (_, i) => currentYear - i)
+  const yearHasKategori = (y: number, katId: number) =>
+    umumIndex.some((row) => row.year === y && row.kategori_id === katId)
 
   return (
     <Layout>
@@ -102,63 +130,69 @@ export default async function KegiatanPage({ searchParams }: PageProps) {
           </div>
         </FadeIn>
 
-        {/* Sticky Glass Filter Bar */}
-        <FadeIn
-          delay={0.08}
-          className="sticky top-[61px] z-30 -mx-4 mb-10 border-y border-border/80 bg-background/90 px-4 py-3.5 backdrop-blur-xl sm:top-[65px] sm:mx-0 sm:rounded-xl sm:border sm:px-5"
-        >
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            {/* Year filter */}
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-              {years.map((y) => (
-                <Link
-                  key={y}
-                  href={KATEGORI ? `?year=${y}&kategori=${KATEGORI}` : `?year=${y}`}
-                  className={`shrink-0 rounded-xl px-3.5 py-1.5 font-mono text-xs font-bold tabular-nums transition-all duration-200 active:scale-95 ${
-                    y === YEAR
-                      ? "bg-foreground text-background shadow-sm"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  {y}
-                </Link>
-              ))}
-            </div>
-
-            {kategoriList.length > 0 && (
-              <>
-                <div className="hidden h-5 w-px bg-border sm:block" />
-
-                {/* Kategori filter */}
-                <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+        {/* Sticky Glass Filter Bar — dirender dinamis berdasarkan data */}
+        {years.length > 0 && (
+          <FadeIn
+            delay={0.08}
+            className="sticky top-[61px] z-30 -mx-4 mb-10 border-y border-border/80 bg-background/90 px-4 py-3.5 backdrop-blur-xl sm:top-[65px] sm:mx-0 sm:rounded-xl sm:border sm:px-5"
+          >
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              {/* Year filter */}
+              <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                {years.map((y) => (
                   <Link
-                    href={`?year=${YEAR}`}
-                    className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 ${
-                      !KATEGORI
-                        ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
+                    key={y}
+                    href={
+                      KATEGORI && yearHasKategori(y, KATEGORI)
+                        ? `?year=${y}&kategori=${KATEGORI}`
+                        : `?year=${y}`
+                    }
+                    className={`shrink-0 rounded-xl px-3.5 py-1.5 font-mono text-xs font-bold tabular-nums transition-all duration-200 active:scale-95 ${
+                      y === YEAR
+                        ? "bg-foreground text-background shadow-sm"
                         : "text-muted-foreground hover:bg-muted hover:text-foreground"
                     }`}
                   >
-                    Semua
+                    {y}
                   </Link>
-                  {kategoriList.map((k) => (
+                ))}
+              </div>
+
+              {kategoriList.length > 0 && (
+                <>
+                  <div className="hidden h-5 w-px bg-border sm:block" />
+
+                  {/* Kategori filter */}
+                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
                     <Link
-                      key={k.id}
-                      href={`?year=${YEAR}&kategori=${k.id}`}
+                      href={`?year=${YEAR}`}
                       className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 ${
-                        KATEGORI === k.id
+                        !KATEGORI
                           ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
                           : "text-muted-foreground hover:bg-muted hover:text-foreground"
                       }`}
                     >
-                      {k.name}
+                      Semua
                     </Link>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        </FadeIn>
+                    {kategoriList.map((k) => (
+                      <Link
+                        key={k.id}
+                        href={`?year=${YEAR}&kategori=${k.id}`}
+                        className={`shrink-0 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all duration-200 active:scale-95 ${
+                          KATEGORI === k.id
+                            ? "bg-primary text-primary-foreground shadow-sm shadow-primary/20"
+                            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                        }`}
+                      >
+                        {k.name}
+                      </Link>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </FadeIn>
+        )}
 
         {/* Empty State */}
         {filtered.length === 0 ? (
@@ -168,10 +202,11 @@ export default async function KegiatanPage({ searchParams }: PageProps) {
               Belum ada kegiatan umum tercatat
             </h2>
             <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              Tidak ada agenda umum yang tercatat untuk tahun {YEAR}
-              {KATEGORI ? " pada kategori ini" : ""}. Untuk lomba HUT RI, silakan buka halaman Semarak Kemerdekaan.
+              {YEAR !== undefined
+                ? `Tidak ada agenda umum yang tercatat untuk tahun ${YEAR}${KATEGORI ? " pada kategori ini" : ""}. Untuk lomba HUT RI, silakan buka halaman Semarak Kemerdekaan.`
+                : "Belum ada agenda umum yang dipublikasikan. Untuk lomba HUT RI, silakan buka halaman Semarak Kemerdekaan."}
             </p>
-            {(KATEGORI || YEAR !== currentYear) && (
+            {(KATEGORI || (YEAR !== undefined && YEAR !== years[0])) && (
               <Link
                 href="/kegiatan"
                 className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-primary-foreground transition-all hover:bg-primary/90 active:scale-95"
