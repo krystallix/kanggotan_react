@@ -200,7 +200,7 @@ export const DOKUMEN_RISMA_META: Record<
     description:
       "Kelola, buat, dan bagikan pawartos lelayu (berita duka cita) warga Kanggotan Lor.",
     judulLabel: "Nama Almarhum / Almarhumah",
-    judulPlaceholder: "mis. Bapak H. Ahmad ... / Ibu Hj. Siti ...",
+    judulPlaceholder: "mis. Bp. Fulan / Ibu Fulana",
     showNomorSurat: false,
     nomorPlaceholder: "",
     emptyText: "Belum ada pawartos tersimpan.",

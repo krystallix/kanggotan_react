@@ -1,10 +1,12 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import useMeasure from "react-use-measure"
 import Image from "next/image"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import DashLayout from "@/components/layout/dash-layout"
+import HomeLayout from "@/components/layout/home-layout"
 import { Button } from "@/components/ui/button"
 import { DatePicker } from "@/components/ui/date-picker"
 import { Input } from "@/components/ui/input"
@@ -101,6 +103,7 @@ import {
 
 interface DokumenRismaManagerProps {
   jenis: DokumenRismaJenis
+  publicMode?: boolean
 }
 
 function todayISO(): string {
@@ -665,18 +668,22 @@ function buildWhatsAppText(
 
 export default function DokumenRismaManager({
   jenis,
+  publicMode = false,
 }: DokumenRismaManagerProps) {
   const meta = DOKUMEN_RISMA_META[jenis]
   const { user, fullName } = useAuth()
+  const canSaveToDb = !publicMode || Boolean(user)
 
   const [items, setItems] = useState<DokumenRisma[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!publicMode)
   const [dbError, setDbError] = useState(false)
   const [search, setSearch] = useState("")
 
   // Data anggota untuk penerima undangan & daftar TTD global
   const [allMembers, setAllMembers] = useState<DataRisma[]>([])
-  const [loadingMembers, setLoadingMembers] = useState(jenis === "undangan")
+  const [loadingMembers, setLoadingMembers] = useState(
+    !publicMode && jenis === "undangan"
+  )
   const [ttdOptions, setTtdOptions] = useState<DokumenTtd[]>([
     DEFAULT_TTD_FALLBACK,
   ])
@@ -687,7 +694,9 @@ export default function DokumenRismaManager({
   const [pawartosPrintCountInput, setPawartosPrintCountInput] = useState("25")
 
   // Editor state
-  const [mode, setMode] = useState<"list" | "editor">("list")
+  const [mode, setMode] = useState<"list" | "editor">(
+    publicMode ? "editor" : "list"
+  )
   const [mobileListOpen, setMobileListOpen] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [verifyToken, setVerifyToken] = useState<string>("")
@@ -711,6 +720,7 @@ export default function DokumenRismaManager({
   const undanganCardRef = useRef<HTMLDivElement | null>(null)
 
   const refresh = useCallback(async () => {
+    if (publicMode && !user) return
     try {
       const data = await getDokumenRismaByJenisClient(jenis)
       setItems(data)
@@ -718,9 +728,10 @@ export default function DokumenRismaManager({
     } catch {
       setDbError(true)
     }
-  }, [jenis])
+  }, [jenis, publicMode, user])
 
   useEffect(() => {
+    if (publicMode) return
     let active = true
     getDokumenRismaByJenisClient(jenis)
       .then((data) => {
@@ -774,7 +785,7 @@ export default function DokumenRismaManager({
     return () => {
       active = false
     }
-  }, [jenis])
+  }, [jenis, publicMode])
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -1124,6 +1135,7 @@ export default function DokumenRismaManager({
   }
 
   const handleSave = async () => {
+    if (!canSaveToDb) return
     if (jenis === "undangan") {
       const errs: Record<string, string> = {}
       const acaraVal = (undanganPayload.acara || judul).trim()
@@ -1767,10 +1779,9 @@ export default function DokumenRismaManager({
     }
   }
 
-  return (
-    <DashLayout fullWidth={mode === "editor"}>
-      <div className="space-y-4">
-        {mode === "list" ? (
+  const content = (
+    <div className={publicMode ? "space-y-4 py-8 sm:py-12" : "space-y-4"}>
+      {mode === "list" && !publicMode ? (
           <motion.div
             key="doc-list-view"
             layout
@@ -2061,13 +2072,14 @@ export default function DokumenRismaManager({
             className="flex flex-col gap-4 xl:flex-row xl:items-start"
           >
             {/* Desktop Left Sidebar List of Saved Documents */}
-            <motion.aside
-              layout
-              initial={{ opacity: 0, x: -16 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-              className="hidden w-80 shrink-0 flex-col rounded-xl border border-border bg-card xl:sticky xl:top-16 xl:flex xl:h-[calc(100vh-5.5rem)]"
-            >
+            {!publicMode && (
+              <motion.aside
+                layout
+                initial={{ opacity: 0, x: -16 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                className="hidden w-80 shrink-0 flex-col rounded-xl border border-border bg-card xl:sticky xl:top-16 xl:flex xl:h-[calc(100vh-5.5rem)]"
+              >
               <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-semibold text-foreground">
@@ -2156,7 +2168,8 @@ export default function DokumenRismaManager({
                   })
                 )}
               </div>
-            </motion.aside>
+              </motion.aside>
+            )}
 
             {/* Main Editor + Preview Column */}
             <motion.div
@@ -2169,26 +2182,32 @@ export default function DokumenRismaManager({
               {/* Editor Top Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    onClick={() => setMode("list")}
-                    aria-label="Kembali ke daftar"
-                    title="Kembali ke daftar"
-                    className="size-8 shrink-0"
-                  >
-                    <ChevronLeft className="size-4" />
-                  </Button>
+                  {!publicMode && (
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setMode("list")}
+                      aria-label="Kembali ke daftar"
+                      title="Kembali ke daftar"
+                      className="size-8 shrink-0"
+                    >
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                  )}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
-                        {editingId
-                          ? `Edit ${meta.label}`
-                          : `Buat ${meta.label} Baru`}
+                        {publicMode
+                          ? `Buat ${meta.label}`
+                          : editingId
+                            ? `Edit ${meta.label}`
+                            : `Buat ${meta.label} Baru`}
                       </h1>
-                      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                        {editingId ? `ID #${editingId}` : "Draft Baru"}
-                      </span>
+                      {(!publicMode || editingId) && (
+                        <span className="rounded-full bg-secondary px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                          {editingId ? `Tersimpan #${editingId}` : "Draft Baru"}
+                        </span>
+                      )}
                     </div>
                     <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">
                       {meta.description}
@@ -2197,20 +2216,22 @@ export default function DokumenRismaManager({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setMobileListOpen((v) => !v)}
-                    aria-label={`Daftar ${meta.label}`}
-                    title={`Daftar ${meta.label}`}
-                    className="gap-1.5 px-2.5 sm:px-3 xl:hidden"
-                  >
-                    <List className="size-4 sm:size-3.5" />
-                    <span className="hidden sm:inline">Daftar</span>
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums">
-                      {items.length}
-                    </span>
-                  </Button>
+                  {!publicMode && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setMobileListOpen((v) => !v)}
+                      aria-label={`Daftar ${meta.label}`}
+                      title={`Daftar ${meta.label}`}
+                      className="gap-1.5 px-2.5 sm:px-3 xl:hidden"
+                    >
+                      <List className="size-4 sm:size-3.5" />
+                      <span className="hidden sm:inline">Daftar</span>
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums">
+                        {items.length}
+                      </span>
+                    </Button>
+                  )}
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
@@ -2261,26 +2282,28 @@ export default function DokumenRismaManager({
                       </span>
                     )}
                   </Button>
-                  <Button
-                    size="sm"
-                    onClick={handleSave}
-                    disabled={saving}
-                    aria-label="Simpan"
-                    title="Simpan"
-                    className="gap-1.5 px-2.5 sm:px-3.5"
-                  >
-                    {saving ? (
-                      <Loader2 className="size-4 animate-spin sm:size-3.5" />
-                    ) : (
-                      <Save className="size-4 sm:size-3.5" />
-                    )}
-                    <span className="hidden sm:inline">Simpan</span>
-                  </Button>
+                  {canSaveToDb && (
+                    <Button
+                      size="sm"
+                      onClick={handleSave}
+                      disabled={saving}
+                      aria-label="Simpan"
+                      title="Simpan ke arsip dashboard"
+                      className="gap-1.5 px-2.5 sm:px-3.5"
+                    >
+                      {saving ? (
+                        <Loader2 className="size-4 animate-spin sm:size-3.5" />
+                      ) : (
+                        <Save className="size-4 sm:size-3.5" />
+                      )}
+                      <span className="hidden sm:inline">Simpan</span>
+                    </Button>
+                  )}
                 </div>
               </div>
 
               {/* Mobile / Tablet Collapsible Document List */}
-              {mobileListOpen && (
+              {!publicMode && mobileListOpen && (
                 <div className="rounded-xl border border-border bg-card p-3 xl:hidden">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">
@@ -2915,32 +2938,30 @@ export default function DokumenRismaManager({
                       )}
                     </div>
                     <div className="overflow-x-auto py-1">
-                      <div
-                        className={`mx-auto aspect-[210/297] w-full max-w-[560px] rounded-lg border border-border bg-white text-black shadow-sm ${
-                          jenis === "pawartos" ? "p-3.5" : "px-9 py-8"
-                        }`}
-                      >
-                        <div ref={previewRef} className="h-full">
-                          {jenis === "surat_izin" && (
-                            <SuratIzinPreview
-                              nomorSurat={nomorSurat}
-                              judul={judul}
-                              tanggalSurat={tanggalSurat}
-                              payload={payload as SuratIzinPayload}
-                              qrDataUrl={qrDataUrl}
-                              signedAt={signedAt}
-                            />
-                          )}
-                          {jenis === "pawartos" && (
-                            <PawartosPreview
-                              judul={judul}
-                              payload={payload as PawartosPayload}
-                              pasaranMap={pasaranMap}
-                              wontenIngOverride={pawartosPreviewWontenIng}
-                            />
-                          )}
+                      {jenis === "pawartos" ? (
+                        <PawartosScaledPreview
+                          previewRef={previewRef}
+                          judul={judul}
+                          payload={payload as PawartosPayload}
+                          pasaranMap={pasaranMap}
+                          wontenIngOverride={pawartosPreviewWontenIng}
+                        />
+                      ) : (
+                        <div className="mx-auto aspect-[210/297] w-full max-w-[560px] rounded-lg border border-border bg-white px-9 py-8 text-black shadow-sm">
+                          <div ref={previewRef} className="h-full">
+                            {jenis === "surat_izin" && (
+                              <SuratIzinPreview
+                                nomorSurat={nomorSurat}
+                                judul={judul}
+                                tanggalSurat={tanggalSurat}
+                                payload={payload as SuratIzinPayload}
+                                qrDataUrl={qrDataUrl}
+                                signedAt={signedAt}
+                              />
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -3088,8 +3109,13 @@ export default function DokumenRismaManager({
           </DialogContent>
         </Dialog>
       </div>
-    </DashLayout>
   )
+
+  if (publicMode) {
+    return <HomeLayout>{content}</HomeLayout>
+  }
+
+  return <DashLayout fullWidth={mode === "editor"}>{content}</DashLayout>
 }
 
 /* ── UNDANGAN CARD PREVIEW (1 dari 3 kolom A4 Landscape) ── */
@@ -3753,7 +3779,7 @@ function PawartosFormFields({
           value={payload.keluarga_berduka}
           onChange={(e) => setField("keluarga_berduka", e.target.value)}
           onBlur={handleKeluargaBlur}
-          placeholder={"Ibu Siti (Istri)\nAhmad (Anak)\nBudi (Adik)"}
+          placeholder={"Ibu Fulana (Istri)\nFulan (Anak)\nFulana (Adik)"}
           className="text-sm"
         />
         {keluargaTouched && missingParenLines.length > 0 && (
@@ -4076,6 +4102,59 @@ function SuratIzinPreview({
   )
 }
 
+const A4_PREVIEW_WIDTH = 794
+const A4_PREVIEW_HEIGHT = 1123
+
+function PawartosScaledPreview({
+  previewRef,
+  judul,
+  payload,
+  pasaranMap,
+  wontenIngOverride,
+}: {
+  previewRef: React.RefObject<HTMLDivElement | null>
+  judul: string
+  payload: PawartosPayload
+  pasaranMap: Record<string, string>
+  wontenIngOverride?: string
+}) {
+  const [measureRef, bounds] = useMeasure()
+  const scale = bounds.width > 0 ? bounds.width / A4_PREVIEW_WIDTH : 0.65
+
+  return (
+    <div
+      ref={measureRef}
+      style={{ height: `${Math.round(A4_PREVIEW_HEIGHT * scale)}px` }}
+      className="mx-auto w-full max-w-[560px] overflow-hidden rounded-lg border border-border bg-white shadow-sm"
+    >
+      <div
+        style={{
+          width: `${A4_PREVIEW_WIDTH}px`,
+          height: `${A4_PREVIEW_HEIGHT}px`,
+          transform: `scale(${scale})`,
+          transformOrigin: "top left",
+        }}
+      >
+        <div
+          ref={previewRef}
+          style={{
+            width: `${A4_PREVIEW_WIDTH}px`,
+            height: `${A4_PREVIEW_HEIGHT}px`,
+          }}
+          className="bg-white text-black"
+        >
+          <PawartosPreview
+            judul={judul}
+            payload={payload}
+            pasaranMap={pasaranMap}
+            wontenIngOverride={wontenIngOverride}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function PawartosPreview({
   judul,
   payload,
@@ -4113,194 +4192,280 @@ function PawartosPreview({
 
   return (
     <div
-      style={{ fontFamily: '"Times New Roman", Times, serif' }}
-      className={`relative h-full overflow-hidden border-[1.5px] border-neutral-900 px-9 py-8 text-black ${
-        isCompact
-          ? "text-[11px] leading-[1.36]"
-          : "text-[12px] leading-[1.46]"
-      }`}
+      style={{
+        fontFamily: '"Times New Roman", Times, serif',
+        padding: "38px 42px",
+        fontSize: isCompact ? "14.67px" : "16px",
+        lineHeight: isCompact ? 1.4 : 1.55,
+      }}
+      className="h-full w-full overflow-hidden bg-white text-black"
     >
-      <PawartosCorner className="pointer-events-none absolute top-1 left-1 size-8" />
-      <PawartosCorner className="pointer-events-none absolute top-1 right-1 size-8 -scale-x-100" />
-      <PawartosCorner className="pointer-events-none absolute bottom-1 left-1 size-8 -scale-y-100" />
-      <PawartosCorner className="pointer-events-none absolute right-1 bottom-1 size-8 -scale-x-100 -scale-y-100" />
-      {/* Judul */}
-      <h2
-        className={`paw-title text-center font-bold tracking-[0.8px] ${
-          isCompact ? "mb-3 text-[20px]" : "mb-4 text-[22px]"
-        }`}
-      >
-        PAWARTOS LELAYU
-      </h2>
-
-      {/* Kagem Yth (Kanan Atas) */}
       <div
-        className={`paw-kagem ml-[60%] space-y-0.5 leading-[1.55] ${
-          isCompact ? "mb-3 text-[11.5px]" : "mb-5 text-[13px]"
-        }`}
+        style={{
+          padding: isCompact ? "49px 68px" : "57px 60px",
+        }}
+        className="relative h-full w-full border-[1.5px] border-neutral-900"
       >
-        <p>Kagem Yth</p>
-        <p className="whitespace-nowrap">
-          Bapak/Ibu/Sdr{" "}
-          {payload.kagem_yth?.trim() ? (
-            <span className="underline">{payload.kagem_yth.trim()}</span>
-          ) : (
-            <span className="paw-blank inline-block w-24 border-b border-black align-baseline" />
-          )}
-        </p>
-        <p className="whitespace-nowrap">
-          Wonten ing{" "}
-          {displayWontenIng.trim() ? (
-            <span className="paw-dusun text-[15px] font-bold underline">
-              {displayWontenIng.trim()}
-            </span>
-          ) : (
-            <span className="paw-blank inline-block w-24 border-b border-black align-baseline" />
-          )}
-        </p>
-      </div>
+        <PawartosCorner className="pointer-events-none absolute top-1 left-1 size-10" />
+        <PawartosCorner className="pointer-events-none absolute top-1 right-1 size-10 -scale-x-100" />
+        <PawartosCorner className="pointer-events-none absolute bottom-1 left-1 size-10 -scale-y-100" />
+        <PawartosCorner className="pointer-events-none absolute right-1 bottom-1 size-10 -scale-x-100 -scale-y-100" />
 
-      {/* Salam & Pembuka */}
-      <div className="space-y-1.5">
-        <p className="font-bold italic">Assalamu&apos;alaikum Wr. Wb.</p>
-        <p className="font-bold">Inna lillahi wa inna ilahi roji&apos;un.</p>
-        <p>
-          Sampun kapundhut wangsul wonten ngarsanipun Gusti Allah SWT kanthi
-          tenang, panjenenganipun :
-        </p>
-      </div>
-
-      {/* Nama, Yuswa, Alamat (Center & Larger) */}
-      <div
-        className={`paw-name-block text-center ${
-          isCompact ? "my-3 space-y-1" : "my-5 space-y-1.5"
-        }`}
-      >
-        <p
-          className={`paw-name text-center font-bold underline ${
-            isCompact ? "text-[20px]" : "text-[22px]"
-          }`}
+        {/* Judul */}
+        <h2
+          style={{
+            fontSize: isCompact ? "24px" : "26.67px",
+            marginBottom: isCompact ? "10px" : "14px",
+          }}
+          className="text-center font-bold tracking-[0.8px]"
         >
-          {judul || "Bp. Fulan/Ibu Fulana"}
-        </p>
-        {payload.usia && (
-          <p className="paw-usia text-center text-[15px]">
-            Yuswa {payload.usia}
-          </p>
-        )}
-        {payload.alamat && (
-          <p className="paw-alamat text-center text-[15px] font-bold">
-            ( {payload.alamat} )
-          </p>
-        )}
-      </div>
+          PAWARTOS LELAYU
+        </h2>
 
-      {/* Ingkang Sedo Rikolo */}
-      <div className={isCompact ? "mb-2.5" : "mb-3.5"}>
-        <p className="paw-sec-label mb-1">Ingkang Sedo rikolo :</p>
-        <table className="paw-tbl ml-2 w-full">
-          <tbody>
-            <tr>
-              <td className="w-24 py-0.5">Dinten</td>
-              <td className="w-3 py-0.5">:</td>
-              <td className="py-0.5">{wafatDinten}</td>
-            </tr>
-            <tr>
-              <td className="py-0.5">Tanggal</td>
-              <td className="py-0.5">:</td>
-              <td className="py-0.5">{wafatTgl}</td>
-            </tr>
-            <tr>
-              <td className="py-0.5">Wanci</td>
-              <td className="py-0.5">:</td>
-              <td className="py-0.5">{payload.wafat_pukul || "—"}</td>
-            </tr>
-            <tr>
-              <td className="py-0.5">Wonten ing</td>
-              <td className="py-0.5">:</td>
-              <td className="py-0.5">{payload.wafat_tempat || "—"}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {/* Wondene Jenazah Badhe Kasareaken */}
-      <div className={isCompact ? "mb-3" : "mb-4"}>
-        <p className="paw-sec-label mb-1">
-          Wondene Jenazah badhe kasareaken :
-        </p>
-        <table className="paw-tbl ml-2 w-full">
-          <tbody>
-            <tr>
-              <td className="w-24 py-0.5">Dinten</td>
-              <td className="w-3 py-0.5">:</td>
-              <td className="py-0.5">{makamDinten}</td>
-            </tr>
-            <tr>
-              <td className="py-0.5">Tanggal</td>
-              <td className="py-0.5">:</td>
-              <td className="py-0.5">{makamTgl}</td>
-            </tr>
-            <tr>
-              <td className="py-0.5">Wanci</td>
-              <td className="py-0.5">:</td>
-              <td className="py-0.5">{payload.pemakaman_pukul || "—"}</td>
-            </tr>
-            <tr>
-              <td className="py-0.5">Wonten ing</td>
-              <td className="py-0.5">:</td>
-              <td className="py-0.5">{payload.pemakaman_lokasi || "—"}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      {/* Penutup */}
-      <div className="paw-closing space-y-1.5 font-bold">
-        <p>Mekaten berita lelayu kaaturaken, mugi-mugi andadosno pamrikso.</p>
-        <p>Wassalamu&apos;alaikum Wr. Wb.</p>
-      </div>
-
-      {/* Ingkang Nandang Sungkowo (Otomatis 2 kolom + separator tengah jika > 5 baris) */}
-      {isTwoCol ? (
+        {/* Kagem Yth (Kanan Atas) */}
         <div
-          className={`paw-sungkowo-wide font-bold ${
-            isCompact ? "mt-4 text-[11px]" : "mt-6 text-[12px]"
-          }`}
+          style={{
+            marginLeft: "62%",
+            marginBottom: isCompact ? "12px" : "18px",
+            fontSize: "15.33px",
+            lineHeight: 1.55,
+          }}
         >
-          <p className="mb-1.5">Ingkang nandang sungkowo :</p>
-          <div className="grid grid-cols-2 divide-x divide-neutral-400">
-            <ol className="space-y-0.5 pr-3 pl-1">
-              {allKeluarga.slice(0, mid).map((line, idx) => (
-                <li key={`${idx}-${line}`} className="flex gap-1.5">
-                  <span className="w-5 shrink-0">{idx + 1}.</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ol>
-            <ol className="space-y-0.5 pl-3">
-              {allKeluarga.slice(mid).map((line, idx) => (
-                <li key={`${mid + idx}-${line}`} className="flex gap-1.5">
-                  <span className="w-5 shrink-0">{mid + idx + 1}.</span>
+          <div>Kagem Yth</div>
+          <div>
+            Bapak/Ibu/Sdr{" "}
+            {payload.kagem_yth?.trim() ? (
+              <span className="underline">{payload.kagem_yth.trim()}</span>
+            ) : (
+              <span className="inline-block min-w-[96px] border-b border-black align-baseline">
+                &nbsp;
+              </span>
+            )}
+          </div>
+          <div>
+            Wonten ing{" "}
+            {displayWontenIng.trim() ? (
+              <span
+                style={{ fontSize: "18px" }}
+                className="font-bold underline"
+              >
+                {displayWontenIng.trim()}
+              </span>
+            ) : (
+              <span className="inline-block min-w-[96px] border-b border-black align-baseline">
+                &nbsp;
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Salam & Pembuka */}
+        <div className="space-y-[5px]">
+          <p className="font-bold italic">Assalamu&apos;alaikum Wr. Wb.</p>
+          <p className="font-bold">Inna lillahi wa inna ilahi roji&apos;un.</p>
+          <p>
+            Sampun kapundhut wangsul wonten ngarsanipun Gusti Allah SWT kanthi
+            tenang, panjenenganipun :
+          </p>
+        </div>
+
+        {/* Nama, Yuswa, Alamat (Center & Larger) */}
+        <div
+          style={{
+            margin: isCompact ? "10px 0 12px" : "16px 0 18px",
+          }}
+          className="text-center"
+        >
+          <p
+            style={{
+              fontSize: isCompact ? "24px" : "26.67px",
+              marginBottom: "6px",
+            }}
+            className="text-center font-bold underline"
+          >
+            {judul || "Bp. Fulan/Ibu Fulana"}
+          </p>
+          {payload.usia && (
+            <p
+              style={{ fontSize: "17.33px", marginBottom: "4px" }}
+              className="text-center"
+            >
+              Yuswa {payload.usia}
+            </p>
+          )}
+          {payload.alamat && (
+            <p
+              style={{ fontSize: "17.33px" }}
+              className="text-center font-bold"
+            >
+              ( {payload.alamat} )
+            </p>
+          )}
+        </div>
+
+        {/* Ingkang Sedo Rikolo */}
+        <div>
+          <p style={{ margin: "12px 0 4px" }}>Ingkang Sedo rikolo :</p>
+          <table
+            style={{ margin: "0 0 8px 8px", fontSize: "15.33px" }}
+            className="w-full border-collapse"
+          >
+            <tbody>
+              <tr>
+                <td style={{ width: "92px", padding: "2px 4px" }} className="align-top">
+                  Dinten
+                </td>
+                <td style={{ width: "12px", padding: "2px 4px" }} className="align-top">
+                  :
+                </td>
+                <td style={{ padding: "2px 4px" }} className="align-top">
+                  {wafatDinten}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "2px 4px" }} className="align-top">Tanggal</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">:</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">{wafatTgl}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: "2px 4px" }} className="align-top">Wanci</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">:</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">
+                  {payload.wafat_pukul || "—"}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "2px 4px" }} className="align-top">Wonten ing</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">:</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">
+                  {payload.wafat_tempat || "—"}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Wondene Jenazah Badhe Kasareaken */}
+        <div>
+          <p style={{ margin: "12px 0 4px" }}>
+            Wondene Jenazah badhe kasareaken :
+          </p>
+          <table
+            style={{ margin: "0 0 8px 8px", fontSize: "15.33px" }}
+            className="w-full border-collapse"
+          >
+            <tbody>
+              <tr>
+                <td style={{ width: "92px", padding: "2px 4px" }} className="align-top">
+                  Dinten
+                </td>
+                <td style={{ width: "12px", padding: "2px 4px" }} className="align-top">
+                  :
+                </td>
+                <td style={{ padding: "2px 4px" }} className="align-top">
+                  {makamDinten}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "2px 4px" }} className="align-top">Tanggal</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">:</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">{makamTgl}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: "2px 4px" }} className="align-top">Wanci</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">:</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">
+                  {payload.pemakaman_pukul || "—"}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ padding: "2px 4px" }} className="align-top">Wonten ing</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">:</td>
+                <td style={{ padding: "2px 4px" }} className="align-top">
+                  {payload.pemakaman_lokasi || "—"}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        {/* Penutup */}
+        <div
+          style={{ marginTop: "14px", lineHeight: 1.6 }}
+          className="space-y-[5px] font-bold"
+        >
+          <p>Mekaten berita lelayu kaaturaken, mugi-mugi andadosno pamrikso.</p>
+          <p>Wassalamu&apos;alaikum Wr. Wb.</p>
+        </div>
+
+        {/* Ingkang Nandang Sungkowo (Otomatis 2 kolom + separator tengah jika > 5 baris) */}
+        {isTwoCol ? (
+          <div
+            style={{
+              marginTop: isCompact ? "12px" : "20px",
+              fontSize: isCompact ? "13.33px" : "14.67px",
+              lineHeight: isCompact ? 1.38 : 1.5,
+            }}
+            className="font-bold"
+          >
+            <div style={{ marginBottom: "6px" }}>Ingkang nandang sungkowo :</div>
+            <div className="grid grid-cols-2">
+              <ol
+                style={{ padding: "0 14px 0 6px" }}
+                className="m-0 list-none border-r border-neutral-400"
+              >
+                {allKeluarga.slice(0, mid).map((line, idx) => (
+                  <li
+                    key={`${idx}-${line}`}
+                    style={{ gap: "6px", marginBottom: "2.5px" }}
+                    className="flex"
+                  >
+                    <span style={{ width: "20px" }} className="shrink-0">
+                      {idx + 1}.
+                    </span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ol>
+              <ol style={{ padding: "0 0 0 14px" }} className="m-0 list-none">
+                {allKeluarga.slice(mid).map((line, idx) => (
+                  <li
+                    key={`${mid + idx}-${line}`}
+                    style={{ gap: "6px", marginBottom: "2.5px" }}
+                    className="flex"
+                  >
+                    <span style={{ width: "20px" }} className="shrink-0">
+                      {mid + idx + 1}.
+                    </span>
+                    <span>{line}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          </div>
+        ) : (
+          <div
+            style={{ marginTop: "24px", lineHeight: 1.6 }}
+            className="ml-auto w-fit min-w-[46%] max-w-full font-bold"
+          >
+            <div>Ingkang nandang sungkowo :</div>
+            <ol style={{ paddingLeft: "12px", marginTop: "6px" }} className="list-none">
+              {allKeluarga.map((line, idx) => (
+                <li
+                  key={`${idx}-${line}`}
+                  style={{ gap: "8px", marginBottom: "3px" }}
+                  className="flex"
+                >
+                  <span style={{ width: "20px" }} className="shrink-0">
+                    {idx + 1}.
+                  </span>
                   <span>{line}</span>
                 </li>
               ))}
             </ol>
           </div>
-        </div>
-      ) : (
-        <div className="paw-sungkowo mt-7 ml-auto w-fit min-w-[46%] max-w-full space-y-1.5 font-bold">
-          <p>Ingkang nandang sungkowo :</p>
-          <ol className="space-y-1 pl-3 leading-[1.6]">
-            {allKeluarga.map((line, idx) => (
-              <li key={`${idx}-${line}`} className="flex gap-2">
-                <span className="w-5 shrink-0">{idx + 1}.</span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

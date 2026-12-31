@@ -9,6 +9,7 @@ import type { User } from "@supabase/supabase-js"
 import {
   Activity,
   BookHeart,
+  FileText,
   Flag,
   Home,
   Images,
@@ -18,6 +19,7 @@ import {
   MoonStar,
   Newspaper,
   Users,
+  Wrench,
 } from "lucide-react"
 import {
   NavigationMenu,
@@ -74,6 +76,15 @@ const LIST_KEGIATAN = [
     description: "Arsip foto kegiatan RISMA Kanggotan Lor.",
     href: "/galeri",
     icon: Images,
+  },
+]
+
+const LIST_ALAT = [
+  {
+    title: "Buat Pawartos Lelayu",
+    description: "Generator berita lelayu / kabar duka cita siap cetak & bagikan.",
+    href: "/lelayu-generator",
+    icon: FileText,
   },
 ]
 
@@ -192,6 +203,36 @@ function MobileNav({ isOpen, setIsOpen, user, isLoading, pathname }: MobileNavPr
             </AccordionItem>
           </Accordion>
 
+          <Accordion type="single" collapsible className="w-full">
+            <AccordionItem value="alat" className="border-none">
+              <AccordionTrigger className="rounded-lg px-3.5 py-2.5 text-sm font-semibold text-foreground/80 hover:bg-secondary hover:text-foreground hover:no-underline">
+                <span className="flex items-center gap-3">
+                  <Wrench className="size-4 shrink-0" />
+                  Alat
+                </span>
+              </AccordionTrigger>
+              <AccordionContent className="pb-1 pt-1">
+                <div className="ml-4 flex flex-col gap-1 border-l border-border pl-3">
+                  {LIST_ALAT.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setIsOpen(false)}
+                      className={cn(
+                        "rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                        isActive(item.href)
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      )}
+                    >
+                      {item.title}
+                    </Link>
+                  ))}
+                </div>
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+
           <Link href="/blog" onClick={() => setIsOpen(false)} className={linkClass("/blog")}>
             <Newspaper className="size-4 shrink-0" />
             Berita &amp; Tulisan
@@ -236,8 +277,12 @@ function DesktopNav({
 }) {
   const isKegiatanActive =
     pathname.startsWith("/kegiatan") ||
+    pathname.startsWith("/kemerdekaan") ||
+    pathname.startsWith("/ramadhan") ||
     pathname.startsWith("/haul-massal") ||
     pathname.startsWith("/galeri")
+
+  const isAlatActive = pathname.startsWith("/lelayu-generator")
 
   const navItemClass = (active: boolean) =>
     cn(
@@ -301,6 +346,64 @@ function DesktopNav({
             <NavigationMenuContent className="left-0 top-full mt-2 rounded-xl border border-border bg-card p-2 shadow-xl shadow-primary/[0.06]">
               <ul className="grid w-72 gap-1">
                 {LIST_KEGIATAN.map((item) => {
+                  const Icon = item.icon
+                  const active = pathname.startsWith(item.href)
+                  return (
+                    <li key={item.href}>
+                      <NavigationMenuLink asChild>
+                        <Link
+                          href={item.href}
+                          className={cn(
+                            "flex items-start gap-3 rounded-lg p-3 transition-colors duration-150",
+                            active ? "bg-primary/10 text-primary" : "hover:bg-secondary/70"
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              "mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg",
+                              active
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-secondary text-primary"
+                            )}
+                          >
+                            <Icon className="size-4" />
+                          </span>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-sm font-semibold leading-none text-foreground">
+                              {item.title}
+                            </span>
+                            <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+                              {item.description}
+                            </p>
+                          </div>
+                        </Link>
+                      </NavigationMenuLink>
+                    </li>
+                  )
+                })}
+              </ul>
+            </NavigationMenuContent>
+          </NavigationMenuItem>
+
+          <NavigationMenuItem>
+            <NavigationMenuTrigger
+              className={cn(
+                "relative h-10 rounded-lg bg-transparent px-3 text-sm font-semibold hover:bg-secondary/70 focus:bg-secondary/70 data-[state=open]:bg-secondary/70",
+                isAlatActive ? "text-primary" : "text-foreground/75 hover:text-primary"
+              )}
+            >
+              Alat
+              {isAlatActive && (
+                <motion.span
+                  layoutId="org-nav-underline"
+                  transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                  className="absolute right-3 bottom-0 left-3 h-0.5 rounded-full bg-primary"
+                />
+              )}
+            </NavigationMenuTrigger>
+            <NavigationMenuContent className="left-0 top-full mt-2 rounded-xl border border-border bg-card p-2 shadow-xl shadow-primary/[0.06]">
+              <ul className="grid w-72 gap-1">
+                {LIST_ALAT.map((item) => {
                   const Icon = item.icon
                   const active = pathname.startsWith(item.href)
                   return (
