@@ -436,7 +436,7 @@ function buildPawartosPageHtml(params: {
         </div>
         <div class="paw-closing">
           <p>Mekaten berita lelayu kaaturaken, mugi-mugi andadosno pamrikso.</p>
-          <p>Wassalamu&rsquo;alaikum Wr. Wb.</p>
+          <p style="font-style:italic;">Wassalamu&rsquo;alaikum Wr. Wb.</p>
         </div>
         ${sungkowoHtml}
       </div>
@@ -659,7 +659,7 @@ function buildWhatsAppText(
     `• Wonten ing : ${p.pemakaman_lokasi || "-"}`,
     "",
     `*Mekaten berita lelayu kaaturaken, mugi-mugi andadosno pamrikso.*`,
-    `*Wassalamu'alaikum Wr. Wb.*`,
+    `*_Wassalamu'alaikum Wr. Wb._*`,
     `\n*Ingkang nandang sungkowo :*\n${keluargaLines}`,
   ]
     .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
@@ -4395,7 +4395,7 @@ function PawartosPreview({
           className="space-y-[5px] font-bold"
         >
           <p>Mekaten berita lelayu kaaturaken, mugi-mugi andadosno pamrikso.</p>
-          <p>Wassalamu&apos;alaikum Wr. Wb.</p>
+          <p className="italic">Wassalamu&apos;alaikum Wr. Wb.</p>
         </div>
 
         {/* Ingkang Nandang Sungkowo (Otomatis 2 kolom + separator tengah jika > 5 baris) */}

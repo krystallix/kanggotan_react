@@ -86,6 +86,34 @@ function shuffleArray<T>(items: T[]): T[] {
   return arr
 }
 
+function pickRandomBalanced<T>(groups: T[][], targetCount: number): T[] {
+  const nonEmpty = shuffleArray(
+    groups
+      .filter((g) => g.length > 0)
+      .map((g) => shuffleArray(g))
+  )
+  if (nonEmpty.length === 0) return []
+
+  const limit = Math.max(targetCount, nonEmpty.length)
+  const picked: T[] = []
+  let round = 0
+
+  while (picked.length < limit) {
+    let addedInRound = false
+    for (const group of nonEmpty) {
+      if (round < group.length) {
+        picked.push(group[round])
+        addedInRound = true
+        if (picked.length >= limit) break
+      }
+    }
+    if (!addedInRound) break
+    round += 1
+  }
+
+  return shuffleArray(picked)
+}
+
 export default async function Page() {
   const [kategoriList, agendaTerbaru, profil, galeriList] = await Promise.all([
     getKategoriAll(),
@@ -114,7 +142,7 @@ export default async function Page() {
       ]
     })
   )
-  const marqueePhotos = shuffleArray(marqueePhotoGroups.flat()).slice(0, 16)
+  const marqueePhotos = pickRandomBalanced(marqueePhotoGroups, 16)
 
   const waHref = `https://wa.me/${profil.whatsapp_number.replace(/[^\d]/g, "")}`
   const igHref = sanitizeUrl(profil.instagram_url) ?? "https://instagram.com/rismakanggotanlor"

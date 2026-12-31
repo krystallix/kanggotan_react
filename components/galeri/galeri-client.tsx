@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FolderOpen,
   Images,
+  Loader2,
   X,
 } from "lucide-react"
 import { FadeIn } from "@/components/motion"
@@ -33,6 +34,7 @@ type LightboxState = {
   photos: Array<{
     id: string
     name: string
+    thumbUrl?: string | null
     fullUrl: string
     viewUrl?: string | null
   }>
@@ -54,6 +56,8 @@ export function GaleriClient({ items }: { items: ResolvedGaleriEntry[] }) {
   const [selectedKategori, setSelectedKategori] = useState<string>("all")
   const [activeAlbum, setActiveAlbum] = useState<ResolvedGaleriEntry | null>(null)
   const [lightbox, setLightbox] = useState<LightboxState | null>(null)
+  const [loadedUrls, setLoadedUrls] = useState<Record<string, boolean>>({})
+  const [failedUrls, setFailedUrls] = useState<Record<string, boolean>>({})
 
   const kategoriList = useMemo(() => {
     const set = new Set<string>()
@@ -98,6 +102,24 @@ export function GaleriClient({ items }: { items: ResolvedGaleriEntry[] }) {
     return () => window.removeEventListener("keydown", handleKey)
   }, [lightbox, activeAlbum])
 
+  useEffect(() => {
+    if (!lightbox || lightbox.photos.length <= 1) return
+    const total = lightbox.photos.length
+    const nextPhoto = lightbox.photos[(lightbox.index + 1) % total]
+    const prevPhoto = lightbox.photos[(lightbox.index - 1 + total) % total]
+    for (const candidate of [nextPhoto, prevPhoto]) {
+      if (!candidate?.fullUrl || loadedUrls[candidate.fullUrl]) continue
+      const img = new window.Image()
+      img.referrerPolicy = "no-referrer"
+      img.src = candidate.fullUrl
+      img.onload = () => {
+        setLoadedUrls((prev) =>
+          prev[candidate.fullUrl] ? prev : { ...prev, [candidate.fullUrl]: true }
+        )
+      }
+    }
+  }, [lightbox, loadedUrls])
+
   if (items.length === 0) {
     return (
       <FadeIn>
@@ -128,6 +150,7 @@ export function GaleriClient({ items }: { items: ResolvedGaleriEntry[] }) {
         {
           id: String(item.id),
           name: item.judul,
+          thumbUrl: item.coverUrl,
           fullUrl: item.fullUrl,
           viewUrl: null,
         },
@@ -142,6 +165,7 @@ export function GaleriClient({ items }: { items: ResolvedGaleriEntry[] }) {
       photos: album.photos.map((p) => ({
         id: p.id,
         name: p.name,
+        thumbUrl: p.thumbUrl,
         fullUrl: p.fullUrl,
         viewUrl: p.viewUrl,
       })),
@@ -150,6 +174,12 @@ export function GaleriClient({ items }: { items: ResolvedGaleriEntry[] }) {
   }
 
   const currentLightboxPhoto = lightbox ? lightbox.photos[lightbox.index] : null
+  const isCurrentLoaded = currentLightboxPhoto
+    ? Boolean(loadedUrls[currentLightboxPhoto.fullUrl])
+    : false
+  const isCurrentFailed = currentLightboxPhoto
+    ? Boolean(failedUrls[currentLightboxPhoto.fullUrl])
+    : false
 
   return (
     <>
@@ -401,12 +431,68 @@ export function GaleriClient({ items }: { items: ResolvedGaleriEntry[] }) {
               </button>
             )}
 
-            <img
-              src={currentLightboxPhoto.fullUrl}
-              alt={currentLightboxPhoto.name}
-              referrerPolicy="no-referrer"
-              className="max-h-full max-w-full rounded-lg object-contain"
-            />
+            <div className="relative flex h-full w-full items-center justify-center px-12 sm:px-16">
+              {/* Thumbnail blur placeholder + loading spinner saat foto resolusi tinggi sedang dimuat */}
+              {!isCurrentLoaded && !isCurrentFailed && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                  {currentLightboxPhoto.thumbUrl && (
+                    <img
+                      src={currentLightboxPhoto.thumbUrl}
+                      alt=""
+                      aria-hidden
+                      referrerPolicy="no-referrer"
+                      className="max-h-full max-w-full scale-[0.99] rounded-lg object-contain opacity-45 blur-sm"
+                    />
+                  )}
+                  <div className="absolute inline-flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 text-xs font-medium text-white shadow-lg ring-1 ring-white/15 backdrop-blur-md">
+                    <Loader2 className="size-4 animate-spin text-white" />
+                    <span>Memuat foto...</span>
+                  </div>
+                </div>
+              )}
+
+              {isCurrentFailed ? (
+                <div className="flex flex-col items-center gap-2 rounded-xl bg-white/10 px-6 py-5 text-center text-white">
+                  <Images className="size-7 text-white/60" />
+                  <p className="text-sm font-medium">Gagal memuat foto</p>
+                  {currentLightboxPhoto.viewUrl && (
+                    <a
+                      href={currentLightboxPhoto.viewUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25"
+                    >
+                      <ExternalLink className="size-3.5" />
+                      Buka di Google Drive
+                    </a>
+                  )}
+                </div>
+              ) : (
+                <img
+                  key={currentLightboxPhoto.fullUrl}
+                  src={currentLightboxPhoto.fullUrl}
+                  alt={currentLightboxPhoto.name}
+                  referrerPolicy="no-referrer"
+                  onLoad={() =>
+                    setLoadedUrls((prev) =>
+                      prev[currentLightboxPhoto.fullUrl]
+                        ? prev
+                        : { ...prev, [currentLightboxPhoto.fullUrl]: true }
+                    )
+                  }
+                  onError={() =>
+                    setFailedUrls((prev) =>
+                      prev[currentLightboxPhoto.fullUrl]
+                        ? prev
+                        : { ...prev, [currentLightboxPhoto.fullUrl]: true }
+                    )
+                  }
+                  className={`max-h-full max-w-full rounded-lg object-contain transition-opacity duration-200 ${
+                    isCurrentLoaded ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+              )}
+            </div>
 
             {lightbox.photos.length > 1 && (
               <button
